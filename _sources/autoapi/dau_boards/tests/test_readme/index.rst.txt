@@ -1,0 +1,37 @@
+dau_boards.tests.test_readme
+============================
+
+.. py:module:: dau_boards.tests.test_readme
+
+.. autoapi-nested-parse::
+
+   The README's Python blocks run, and each prints the text block after it.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   dau_boards.tests.test_readme.README
+   dau_boards.tests.test_readme.BLOCK
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   dau_boards.tests.test_readme.test_the_readme_examples_print_what_they_show
+
+
+Module Contents
+---------------
+
+.. py:data:: README
+
+.. py:data:: BLOCK
+
+.. py:function:: test_the_readme_examples_print_what_they_show() -> None
+

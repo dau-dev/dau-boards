@@ -1,0 +1,16 @@
+dau_boards.tests
+================
+
+.. py:module:: dau_boards.tests
+
+
+Submodules
+----------
+
+.. toctree::
+   :maxdepth: 1
+
+   /autoapi/dau_boards/tests/test_platforms/index
+   /autoapi/dau_boards/tests/test_readme/index
+
+

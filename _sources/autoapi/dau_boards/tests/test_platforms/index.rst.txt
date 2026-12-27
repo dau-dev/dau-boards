@@ -1,0 +1,56 @@
+dau_boards.tests.test_platforms
+===============================
+
+.. py:module:: dau_boards.tests.test_platforms
+
+.. autoapi-nested-parse::
+
+   Each board is a platform option on the Hydra search path, found through
+   this package's entry point with no config directory passed.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   dau_boards.tests.test_platforms.BOARDS
+   dau_boards.tests.test_platforms.REFERENCE
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   dau_boards.tests.test_platforms.packaged_options
+   dau_boards.tests.test_platforms.test_every_packaged_option_is_tested
+   dau_boards.tests.test_platforms.test_a_board_resolves_from_the_search_path
+   dau_boards.tests.test_platforms.test_a_board_states_no_host_facts
+   dau_boards.tests.test_platforms.test_a_board_is_measured
+   dau_boards.tests.test_platforms.test_the_sodimm_option_changes_only_the_memory_tier
+   dau_boards.tests.test_platforms.test_the_reference_page_lists_a_board
+
+
+Module Contents
+---------------
+
+.. py:data:: BOARDS
+
+.. py:data:: REFERENCE
+
+.. py:function:: packaged_options() -> set[str]
+
+.. py:function:: test_every_packaged_option_is_tested() -> None
+
+.. py:function:: test_a_board_resolves_from_the_search_path(option: str) -> None
+
+.. py:function:: test_a_board_states_no_host_facts(option: str) -> None
+
+.. py:function:: test_a_board_is_measured(option: str) -> None
+
+.. py:function:: test_the_sodimm_option_changes_only_the_memory_tier() -> None
+
+.. py:function:: test_the_reference_page_lists_a_board(option: str) -> None
+

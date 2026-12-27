@@ -1,0 +1,31 @@
+dau_boards
+==========
+
+.. py:module:: dau_boards
+
+
+Submodules
+----------
+
+.. toctree::
+   :maxdepth: 1
+
+   /autoapi/dau_boards/config/index
+   /autoapi/dau_boards/tests/index
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   dau_boards.__version__
+
+
+Package Contents
+----------------
+
+.. py:data:: __version__
+   :value: '0.0.0'
+
+
