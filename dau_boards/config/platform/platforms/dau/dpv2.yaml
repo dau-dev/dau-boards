@@ -1,0 +1,755 @@
+# @package platform
+
+# dpv2 (ALINX AX7325B, Kintex-7 XC7K325T, PCIe Gen2 x8, 2 GB onboard DDR3) as data.
+# Sources: the AX7325B User Manual Rev 1.1 (Part 10 PCIe pin table, Part 6
+# clocks, Part 4 SODIMM, Part 15 LEDs) cross-checked against the
+# amaranth-boards reference and Vivado xc7k325tffg900-2 package data
+# (PIN_FUNC/BANK per pin, GTX channel <-> package-pin bonding). Everything
+# hardware-derived that has NOT been measured on the board is a clearly
+# marked placeholder below and listed under `placeholders`, so dau-build
+# refuses this board for real builds (require_measured) while config-only
+# project generation stays open.
+#
+# First power 2026-07-30: link trained Gen2 x8,
+# register map 0.2 + PLATFORM_ID "DPV2" read back on silicon. The refclk,
+# parked-PERST and lane reversal below are MEASURED facts; how the pilot
+# host reaches the board is that host's option extending this one.
+# The onboard DDR3 (2 GB, 4x MT41K256M16HA-125) is MEASURED: calibration
+# + byte-exact loopback on the pilot host 2026-07-30. Remaining placeholder:
+# - budget: Vivado-available minus the measured dpv2 shell reservation; the
+#   numbers below are raw XC7K325T part totals, NOT placeable capacity.
+_target_: dau_build.platforms.PlatformDefinition
+name: dpv2
+part: xc7k325tffg900-2
+programmer:
+  _target_: dau_build.programmers.OpenFpgaLoaderProgrammer
+# dpv2 BOOTS FROM SPI FLASH (SPIx4 mcs, CONFIGRATE 33 -> ~0.25 s to
+# config): flash is the resident path, JTAG stays for bench/volatile work.
+# Whether a host enumerates a volatile JTAG image at all (some BIOSes probe
+# the slot at cold boot only) is that host's fact, recorded on its option.
+spi_boot_buswidth: 4
+# CONFIGRATE 33 -> ~0.25 s from power to configured, MEASURED
+spi_boot_configrate: 33
+# catalog width tiers: the MIG UI is 512-bit on this board, all four tiers
+# build; 512 proven on silicon 2026-07-30 (q6 bit-exact, job 60.3ms)
+width_tiers: [64, 128, 256, 512]
+# dpv2's own on-wire identity word (the PLATFORM_ID register): the shell
+# generators encode it into the identity block so first power reads back DPV2,
+# not the dpv1 default. The board product name (AX7325B) is an implementation
+# detail, so the platform-variant name is the identity.
+platform_id: DPV2
+# The x8 personality forces axi_aclk to 250 MHz (axisten_freq below) and the
+# 2026-07-16 build probe showed the DAU core misses timing there (routed WNS
+# -0.525, all endpoints in the core; the XDMA core closes). The job logic
+# keeps its proven 125 MHz closure: the shell derives a 125 MHz job clock
+# from axi_aclk (MMCM) and clock-converts the register aperture and memory
+# path in the smartconnects — core Fmax stays decoupled from link width.
+job_clock_mhz: 125
+# The job clocks a shell build may run at, fastest first: a design whose
+# cores are each measured to meet timing at 150 MHz on this part is built
+# there, and one that is not, or that no strategy below closes, at 125.
+job_clock_tiers_mhz:
+  - 150
+  - 125
+# The worst setup path of every dpv2 build is inside the PCIe block (its
+# USERCLK to its RX block RAM, 2 ns, no logic between), and which placement
+# closes it differs from design to design: a shell build tries these in
+# order until one does.
+impl_strategies:
+  - Performance_ExplorePostRoutePhysOpt
+  - Performance_WLBlockPlacement
+  - Performance_EarlyBlockPlacement
+  - Performance_ExtraTimingOpt
+# design-point tuning MEASURED on this board: the x4 key-masked q6-scan
+# design closed timing (WNS +0.040) and ran bit-exact (2026-11-14).
+# Overlap depth and the wide front have not been measured on dpv2, so they
+# are left out and priced untuned rather than taken from dpv1.
+calibration:
+  _target_: dau_build.platforms.PlatformCalibration
+  measured_on: "2026-11-14"
+  proven_lane_count: 4
+# lane index -> GTXE2 channel site, derived from the manual's PCIe pin
+# table joined with the package's MGT bonding (full reversal: lane 0 on
+# X0Y7 down to lane 7 on X0Y0) and PROVEN ON HARDWARE 2026-07-30 — the
+# reversal-placed shell trained Gen2 x8 on the pilot host's PEG slot at first
+# cold POST (a straight-lane counter-hypothesis build exists in the build
+# host's regression tree but was never needed).
+lane_placements:
+  - [0, GTXE2_CHANNEL_X0Y7]
+  - [1, GTXE2_CHANNEL_X0Y6]
+  - [2, GTXE2_CHANNEL_X0Y5]
+  - [3, GTXE2_CHANNEL_X0Y4]
+  - [4, GTXE2_CHANNEL_X0Y3]
+  - [5, GTXE2_CHANNEL_X0Y2]
+  - [6, GTXE2_CHANNEL_X0Y1]
+  - [7, GTXE2_CHANNEL_X0Y0]
+# board pin constraints against the generated shell's port names (GT channel
+# LOCs are applied by the implementation hook, never here). Still listed in
+# `placeholders`: the PCIe refclk pair is unsourced until the schematic is
+# read, and no pin has been proven on hardware yet.
+constraints_xdc: |
+  # PCIe x8 lane pins: AX7325B User Manual Part 10 (banks 115/116 GTX).
+  set_property PACKAGE_PIN M6 [get_ports {pcie_mgt_rxp[0]}]
+  set_property PACKAGE_PIN M5 [get_ports {pcie_mgt_rxn[0]}]
+  set_property PACKAGE_PIN L4 [get_ports {pcie_mgt_txp[0]}]
+  set_property PACKAGE_PIN L3 [get_ports {pcie_mgt_txn[0]}]
+  set_property PACKAGE_PIN P6 [get_ports {pcie_mgt_rxp[1]}]
+  set_property PACKAGE_PIN P5 [get_ports {pcie_mgt_rxn[1]}]
+  set_property PACKAGE_PIN M2 [get_ports {pcie_mgt_txp[1]}]
+  set_property PACKAGE_PIN M1 [get_ports {pcie_mgt_txn[1]}]
+  set_property PACKAGE_PIN R4 [get_ports {pcie_mgt_rxp[2]}]
+  set_property PACKAGE_PIN R3 [get_ports {pcie_mgt_rxn[2]}]
+  set_property PACKAGE_PIN N4 [get_ports {pcie_mgt_txp[2]}]
+  set_property PACKAGE_PIN N3 [get_ports {pcie_mgt_txn[2]}]
+  set_property PACKAGE_PIN T6 [get_ports {pcie_mgt_rxp[3]}]
+  set_property PACKAGE_PIN T5 [get_ports {pcie_mgt_rxn[3]}]
+  set_property PACKAGE_PIN P2 [get_ports {pcie_mgt_txp[3]}]
+  set_property PACKAGE_PIN P1 [get_ports {pcie_mgt_txn[3]}]
+  set_property PACKAGE_PIN V6 [get_ports {pcie_mgt_rxp[4]}]
+  set_property PACKAGE_PIN V5 [get_ports {pcie_mgt_rxn[4]}]
+  set_property PACKAGE_PIN T2 [get_ports {pcie_mgt_txp[4]}]
+  set_property PACKAGE_PIN T1 [get_ports {pcie_mgt_txn[4]}]
+  set_property PACKAGE_PIN W4 [get_ports {pcie_mgt_rxp[5]}]
+  set_property PACKAGE_PIN W3 [get_ports {pcie_mgt_rxn[5]}]
+  set_property PACKAGE_PIN U4 [get_ports {pcie_mgt_txp[5]}]
+  set_property PACKAGE_PIN U3 [get_ports {pcie_mgt_txn[5]}]
+  set_property PACKAGE_PIN Y6 [get_ports {pcie_mgt_rxp[6]}]
+  set_property PACKAGE_PIN Y5 [get_ports {pcie_mgt_rxn[6]}]
+  set_property PACKAGE_PIN V2 [get_ports {pcie_mgt_txp[6]}]
+  set_property PACKAGE_PIN V1 [get_ports {pcie_mgt_txn[6]}]
+  set_property PACKAGE_PIN AA4 [get_ports {pcie_mgt_rxp[7]}]
+  set_property PACKAGE_PIN AA3 [get_ports {pcie_mgt_rxn[7]}]
+  set_property PACKAGE_PIN Y2 [get_ports {pcie_mgt_txp[7]}]
+  set_property PACKAGE_PIN Y1 [get_ports {pcie_mgt_txn[7]}]
+
+  # PCIe 100 MHz refclk = U8/U7 (MGTREFCLK1_115). MEASURED 2026-07-30: a
+  # 4-candidate LED-counter detector bitstream showed the slot clock on
+  # U8/U7 alone (two hosts), and the first link training (Gen2 x8, pilot host)
+  # ran on this pair. The manual never names it; the schematic remains
+  # unread — the detector + trained link are the source.
+  set_property PACKAGE_PIN U8 [get_ports {pcie_clkin_clk_p[0]}]
+  set_property PACKAGE_PIN U7 [get_ports {pcie_clkin_clk_n[0]}]
+
+  # PERST: B18 (the manual's PCIE_PERST) is PARKED-AROUND, not used.
+  # MEASURED 2026-07-29/30: B18 is actively driven LOW on two live slots
+  # (FPGA pull-up has no effect; edge latches never saw it high) — an
+  # inverting level shifter is suspected (bank 17 is 1.5 V, same
+  # transistor trick as the LEDs) but the polarity is unproven without
+  # the schematic. The shell instead parks pci_reset on a pulled-up
+  # expansion-header pin (J16 pin 4 = J23, bank 15): reset permanently
+  # released, GSR is the POR. Proven by the first link training + register
+  # read-back. Revisit only with the schematic in hand.
+  set_property PACKAGE_PIN J23 [get_ports pci_reset]
+  set_property IOSTANDARD LVCMOS33 [get_ports pci_reset]
+  set_property PULLUP true [get_ports pci_reset]
+  set_false_path -from [get_ports pci_reset]
+
+  # No CLKREQ# net exists on a standard x8 slot; the shell's constant-low
+  # clkreq output is parked on expansion header J16 pin 3 (J24, bank 15,
+  # 3.3 V) so the tool never auto-places it onto a board-driven net.
+  set_property PACKAGE_PIN J24 [get_ports {pcie_clkreq_l[0]}]
+  set_property IOSTANDARD LVCMOS33 [get_ports {pcie_clkreq_l[0]}]
+
+  # Link-up indicator on user LED1 (A22, bank 17, 1.5 V, transistor-driven,
+  # lights when the pin is LOW — so LED1 dark = link up on this board).
+  set_property PACKAGE_PIN A22 [get_ports {LED_M2[0]}]
+  set_property IOSTANDARD LVCMOS15 [get_ports {LED_M2[0]}]
+
+  set_property BITSTREAM.CONFIG.OVERTEMPPOWERDOWN ENABLE [current_design]
+  set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
+  set_property CONFIG_VOLTAGE 3.3 [current_design]
+  set_property CFGBVS VCCO [current_design]
+# MEASURED 2026-07-30: the DDR clock-convert shell (XDMA x8 + MIG +
+# 125 MHz job CDC, the largest shell) places 42,354 LUT / 60,748 FF /
+# 24.5 BRAM36 / 0 DSP on pilot-host-proven builds. Budget = part totals
+# (203,800 / 407,600 / 445 / 840) minus a rounded 45K LUT / 65K FF /
+# 30 BRAM36 shell reservation — fits() checks what a composition
+# datapath may actually place (the dpv1 methodology).
+budget:
+  _target_: dau_build.platforms.ResourceBudget
+  lut: 158800
+  ff: 342600
+  bram36: 415
+  dsp: 840
+  lutram: 64000
+  dsp_multiplier_bits: [25, 18]
+storage_tiers:
+  - _target_: dau_build.platforms.StorageTier
+    name: bram
+    technology: bram
+    capacity_bytes: 1912320   # 415 BRAM36 x 4608 B, the budgeted envelope
+    access: owned
+  - _target_: dau_build.platforms.StorageTier
+    name: ddr-onboard
+    technology: ddr
+    # the ONBOARD memory system, MEASURED 2026-07-30: 4x Micron
+    # MT41K256M16HA-125 (256M x16, stock MIG part MT41J256M16XX-125), 64-bit
+    # single rank on HP banks 32/33/34, DDR3-1600 (tCK 1250 ps), 200 MHz
+    # differential system clock AE10/AF10 (bank 33, in-bank -> MIG assigns
+    # DIFF_SSTL15 itself). Calibration proven on silicon in the pilot host: byte-exact
+    # H2C->DDR->C2H loopback across the whole ladder; PCIe-path bandwidth
+    # peaked 3201/2067 MiB/s H2C/C2H (Gen2 x8-limited; raw DDR is 12.8 GB/s).
+    # The prj is hand-derived from the manual's Part 3 pin table
+    # (cross-checked against the amaranth-boards reference); its text is
+    # mig_prj_xml below.
+    capacity_bytes: 2147483648
+    access: shared
+    mig_prj_xml: |
+      <?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+      <Project NoOfControllers="1">
+
+      <!-- dpv2 (ALINX AX7325B) ONBOARD DDR3: 4x Micron MT41K256M16HA-125
+           (stock MIG part MT41J256M16XX-125), 64-bit, single rank, banks
+           32/33/34 (HP), DDR3-1600 (tCK 1250 ps), 200 MHz differential system
+           clock AE10/AF10 (bank 33). Pin map transcribed from the AX7325B User
+           Manual Part 3 pin table, cross-checked against the
+           amaranth-boards reference. -->
+
+        <ModuleName>Top_mig_7series_0_0</ModuleName>
+
+        <dci_inouts_inputs>1</dci_inouts_inputs>
+
+        <dci_inputs>1</dci_inputs>
+
+        <Debug_En>OFF</Debug_En>
+
+        <DataDepth_En>1024</DataDepth_En>
+
+        <LowPower_En>ON</LowPower_En>
+
+        <XADC_En>Disabled</XADC_En>
+
+        <TargetFPGA>xc7k325t-ffg900/-2</TargetFPGA>
+
+        <Version>4.2</Version>
+
+        <SystemClock>Differential</SystemClock>
+
+        <ReferenceClock>Use System Clock</ReferenceClock>
+
+        <SysResetPolarity>ACTIVE LOW</SysResetPolarity>
+
+        <BankSelectionFlag>FALSE</BankSelectionFlag>
+
+        <InternalVref>0</InternalVref>
+
+        <dci_hr_inouts_inputs>50 Ohms</dci_hr_inouts_inputs>
+
+        <dci_cascade>0</dci_cascade>
+
+        <Controller number="0">
+          <MemoryDevice>DDR3_SDRAM/Components/MT41J256M16XX-125</MemoryDevice>
+          <TimePeriod>1250</TimePeriod>
+          <VccAuxIO>1.8V</VccAuxIO>
+          <PHYRatio>4:1</PHYRatio>
+          <InputClkFreq>200</InputClkFreq>
+          <UIExtraClocks>1</UIExtraClocks>
+          <MMCM_VCO>800</MMCM_VCO>
+          <MMCMClkOut0> 8.000</MMCMClkOut0>
+          <MMCMClkOut1>1</MMCMClkOut1>
+          <MMCMClkOut2>1</MMCMClkOut2>
+          <MMCMClkOut3>1</MMCMClkOut3>
+          <MMCMClkOut4>1</MMCMClkOut4>
+          <DataWidth>64</DataWidth>
+          <DeepMemory>1</DeepMemory>
+          <DataMask>1</DataMask>
+          <ECC>Disabled</ECC>
+          <Ordering>Strict</Ordering>
+          <BankMachineCnt>4</BankMachineCnt>
+          <RowAddress>15</RowAddress>
+          <ColAddress>10</ColAddress>
+          <BankAddress>3</BankAddress>
+          <MemoryVoltage>1.5V</MemoryVoltage>
+          <C0_MEM_SIZE>2147483648</C0_MEM_SIZE>
+          <UserMemoryAddressMap>BANK_ROW_COLUMN</UserMemoryAddressMap>
+          <PinSelection>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AA12" SLEW="" VCCAUX_IO="" name="ddr3_addr[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AA13" SLEW="" VCCAUX_IO="" name="ddr3_addr[10]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AD8" SLEW="" VCCAUX_IO="" name="ddr3_addr[11]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AB10" SLEW="" VCCAUX_IO="" name="ddr3_addr[12]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AC10" SLEW="" VCCAUX_IO="" name="ddr3_addr[13]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AJ9" SLEW="" VCCAUX_IO="" name="ddr3_addr[14]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AB12" SLEW="" VCCAUX_IO="" name="ddr3_addr[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AA8" SLEW="" VCCAUX_IO="" name="ddr3_addr[2]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AB8" SLEW="" VCCAUX_IO="" name="ddr3_addr[3]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AB9" SLEW="" VCCAUX_IO="" name="ddr3_addr[4]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AC9" SLEW="" VCCAUX_IO="" name="ddr3_addr[5]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AB13" SLEW="" VCCAUX_IO="" name="ddr3_addr[6]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="Y10" SLEW="" VCCAUX_IO="" name="ddr3_addr[7]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AA11" SLEW="" VCCAUX_IO="" name="ddr3_addr[8]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AA10" SLEW="" VCCAUX_IO="" name="ddr3_addr[9]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AE8" SLEW="" VCCAUX_IO="" name="ddr3_ba[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AC12" SLEW="" VCCAUX_IO="" name="ddr3_ba[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AC11" SLEW="" VCCAUX_IO="" name="ddr3_ba[2]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AE11" SLEW="" VCCAUX_IO="" name="ddr3_cas_n"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AH10" SLEW="" VCCAUX_IO="" name="ddr3_ck_n[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AG10" SLEW="" VCCAUX_IO="" name="ddr3_ck_p[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AD12" SLEW="" VCCAUX_IO="" name="ddr3_cke[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AF11" SLEW="" VCCAUX_IO="" name="ddr3_cs_n[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AA18" SLEW="" VCCAUX_IO="" name="ddr3_dm[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AF17" SLEW="" VCCAUX_IO="" name="ddr3_dm[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AE16" SLEW="" VCCAUX_IO="" name="ddr3_dm[2]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="Y15" SLEW="" VCCAUX_IO="" name="ddr3_dm[3]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AF7" SLEW="" VCCAUX_IO="" name="ddr3_dm[4]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AF3" SLEW="" VCCAUX_IO="" name="ddr3_dm[5]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AJ3" SLEW="" VCCAUX_IO="" name="ddr3_dm[6]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AD4" SLEW="" VCCAUX_IO="" name="ddr3_dm[7]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AD18" SLEW="" VCCAUX_IO="" name="ddr3_dq[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AD19" SLEW="" VCCAUX_IO="" name="ddr3_dq[10]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AJ19" SLEW="" VCCAUX_IO="" name="ddr3_dq[11]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AF18" SLEW="" VCCAUX_IO="" name="ddr3_dq[12]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AH19" SLEW="" VCCAUX_IO="" name="ddr3_dq[13]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AE19" SLEW="" VCCAUX_IO="" name="ddr3_dq[14]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AG18" SLEW="" VCCAUX_IO="" name="ddr3_dq[15]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AB18" SLEW="" VCCAUX_IO="" name="ddr3_dq[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AK15" SLEW="" VCCAUX_IO="" name="ddr3_dq[16]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AJ17" SLEW="" VCCAUX_IO="" name="ddr3_dq[17]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AH15" SLEW="" VCCAUX_IO="" name="ddr3_dq[18]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AF15" SLEW="" VCCAUX_IO="" name="ddr3_dq[19]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AD17" SLEW="" VCCAUX_IO="" name="ddr3_dq[2]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AG14" SLEW="" VCCAUX_IO="" name="ddr3_dq[20]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AH17" SLEW="" VCCAUX_IO="" name="ddr3_dq[21]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AG15" SLEW="" VCCAUX_IO="" name="ddr3_dq[22]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AK16" SLEW="" VCCAUX_IO="" name="ddr3_dq[23]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AE15" SLEW="" VCCAUX_IO="" name="ddr3_dq[24]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="Y16" SLEW="" VCCAUX_IO="" name="ddr3_dq[25]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AC14" SLEW="" VCCAUX_IO="" name="ddr3_dq[26]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AA15" SLEW="" VCCAUX_IO="" name="ddr3_dq[27]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AA17" SLEW="" VCCAUX_IO="" name="ddr3_dq[28]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AD14" SLEW="" VCCAUX_IO="" name="ddr3_dq[29]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AB19" SLEW="" VCCAUX_IO="" name="ddr3_dq[3]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AA16" SLEW="" VCCAUX_IO="" name="ddr3_dq[30]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AB15" SLEW="" VCCAUX_IO="" name="ddr3_dq[31]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AK6" SLEW="" VCCAUX_IO="" name="ddr3_dq[32]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AJ8" SLEW="" VCCAUX_IO="" name="ddr3_dq[33]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AJ6" SLEW="" VCCAUX_IO="" name="ddr3_dq[34]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AF8" SLEW="" VCCAUX_IO="" name="ddr3_dq[35]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AK4" SLEW="" VCCAUX_IO="" name="ddr3_dq[36]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AK8" SLEW="" VCCAUX_IO="" name="ddr3_dq[37]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AK5" SLEW="" VCCAUX_IO="" name="ddr3_dq[38]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AG7" SLEW="" VCCAUX_IO="" name="ddr3_dq[39]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AD16" SLEW="" VCCAUX_IO="" name="ddr3_dq[4]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AE4" SLEW="" VCCAUX_IO="" name="ddr3_dq[40]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AF1" SLEW="" VCCAUX_IO="" name="ddr3_dq[41]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AE5" SLEW="" VCCAUX_IO="" name="ddr3_dq[42]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AE1" SLEW="" VCCAUX_IO="" name="ddr3_dq[43]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AF6" SLEW="" VCCAUX_IO="" name="ddr3_dq[44]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AE3" SLEW="" VCCAUX_IO="" name="ddr3_dq[45]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AF5" SLEW="" VCCAUX_IO="" name="ddr3_dq[46]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AF2" SLEW="" VCCAUX_IO="" name="ddr3_dq[47]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AH4" SLEW="" VCCAUX_IO="" name="ddr3_dq[48]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AJ2" SLEW="" VCCAUX_IO="" name="ddr3_dq[49]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AC19" SLEW="" VCCAUX_IO="" name="ddr3_dq[5]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AH5" SLEW="" VCCAUX_IO="" name="ddr3_dq[50]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AJ4" SLEW="" VCCAUX_IO="" name="ddr3_dq[51]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AH2" SLEW="" VCCAUX_IO="" name="ddr3_dq[52]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AK1" SLEW="" VCCAUX_IO="" name="ddr3_dq[53]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AH6" SLEW="" VCCAUX_IO="" name="ddr3_dq[54]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AJ1" SLEW="" VCCAUX_IO="" name="ddr3_dq[55]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AC2" SLEW="" VCCAUX_IO="" name="ddr3_dq[56]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AC5" SLEW="" VCCAUX_IO="" name="ddr3_dq[57]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AD3" SLEW="" VCCAUX_IO="" name="ddr3_dq[58]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AC7" SLEW="" VCCAUX_IO="" name="ddr3_dq[59]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AE18" SLEW="" VCCAUX_IO="" name="ddr3_dq[6]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AE6" SLEW="" VCCAUX_IO="" name="ddr3_dq[60]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AD6" SLEW="" VCCAUX_IO="" name="ddr3_dq[61]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AC1" SLEW="" VCCAUX_IO="" name="ddr3_dq[62]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AC4" SLEW="" VCCAUX_IO="" name="ddr3_dq[63]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AB17" SLEW="" VCCAUX_IO="" name="ddr3_dq[7]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AG19" SLEW="" VCCAUX_IO="" name="ddr3_dq[8]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AK19" SLEW="" VCCAUX_IO="" name="ddr3_dq[9]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="Y18" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AK18" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AJ16" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[2]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AC15" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[3]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AJ7" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[4]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AG3" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[5]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AH1" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[6]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AD1" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[7]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="Y19" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AJ18" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AH16" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[2]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AC16" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[3]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AH7" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[4]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AG4" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[5]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AG2" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[6]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="AD2" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[7]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AD11" SLEW="" VCCAUX_IO="" name="ddr3_odt[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AE9" SLEW="" VCCAUX_IO="" name="ddr3_ras_n"/>
+            <Pin IN_TERM="" IOSTANDARD="LVCMOS15" PADName="Y11" SLEW="" VCCAUX_IO="" name="ddr3_reset_n"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="AD9" SLEW="" VCCAUX_IO="" name="ddr3_we_n"/>
+          </PinSelection>
+          <System_Clock>
+            <Pin Bank="33" PADName="AE10/AF10(CC_P/N)" name="sys_clk_p/n"/>
+          </System_Clock>
+          <System_Control>
+            <Pin Bank="Select Bank" PADName="No connect" name="sys_rst"/>
+            <Pin Bank="Select Bank" PADName="No connect" name="init_calib_complete"/>
+            <Pin Bank="Select Bank" PADName="No connect" name="tg_compare_error"/>
+          </System_Control>
+          <TimingParameters>
+            <Parameters tcke="5.0" tfaw="40" tras="35" trcd="13.75" trefi="7.8" trfc="260.0" trp="13.75" trrd="7.5" trtp="7.5" twtr="7.5"/>
+          </TimingParameters>
+          <mrBurstLength name="Burst Length">8 - Fixed</mrBurstLength>
+          <mrBurstType name="Read Burst Type and Length">Sequential</mrBurstType>
+          <mrCasLatency name="CAS Latency">11</mrCasLatency>
+          <mrMode name="Mode">Normal</mrMode>
+          <mrDllReset name="DLL Reset">No</mrDllReset>
+          <mrPdMode name="DLL control for precharge PD">Slow Exit</mrPdMode>
+          <emrDllEnable name="DLL Enable">Enable</emrDllEnable>
+          <emrOutputDriveStrength name="Output Driver Impedance Control">RZQ/7</emrOutputDriveStrength>
+          <emrMirrorSelection name="Address Mirroring">Disable</emrMirrorSelection>
+          <emrCSSelection name="Controller Chip Select Pin">Enable</emrCSSelection>
+          <emrRTT name="RTT (nominal) - On Die Termination (ODT)">RZQ/4</emrRTT>
+          <emrPosted name="Additive Latency (AL)">0</emrPosted>
+          <emrOCD name="Write Leveling Enable">Enabled</emrOCD>
+          <emrDQS name="TDQS enable">Enabled</emrDQS>
+          <emrRDQS name="Qoff">Output Buffer Enabled</emrRDQS>
+          <mr2PartialArraySelfRefresh name="Partial-Array Self Refresh">Full Array</mr2PartialArraySelfRefresh>
+          <mr2CasWriteLatency name="CAS write latency">8</mr2CasWriteLatency>
+          <mr2AutoSelfRefresh name="Auto Self Refresh">Enabled</mr2AutoSelfRefresh>
+          <mr2SelfRefreshTempRange name="High Temparature Self Refresh Rate">Normal</mr2SelfRefreshTempRange>
+          <mr2RTTWR name="RTT_WR - Dynamic On Die Termination (ODT)">Dynamic ODT off</mr2RTTWR>
+          <PortInterface>AXI</PortInterface>
+          <AXIParameters>
+            <C0_C_RD_WR_ARB_ALGORITHM>RD_PRI_REG</C0_C_RD_WR_ARB_ALGORITHM>
+            <C0_S_AXI_ADDR_WIDTH>31</C0_S_AXI_ADDR_WIDTH>
+            <C0_S_AXI_DATA_WIDTH>512</C0_S_AXI_DATA_WIDTH>
+            <C0_S_AXI_ID_WIDTH>4</C0_S_AXI_ID_WIDTH>
+            <C0_S_AXI_SUPPORTS_NARROW_BURST>0</C0_S_AXI_SUPPORTS_NARROW_BURST>
+          </AXIParameters>
+        </Controller>
+
+
+      </Project>
+    bandwidth_bytes_per_s: 12800000000
+    # the memory system's additions to the board XDC (LED2 C19 = calibration
+    # status; bank 17 is 1.5 V and the LED lights when driven LOW, so LED2
+    # dark = calibrated).
+    constraints_xdc: |
+      set_property PACKAGE_PIN C19 [get_ports LED_A4]
+      set_property IOSTANDARD LVCMOS15 [get_ports LED_A4]
+  - _target_: dau_build.platforms.StorageTier
+    name: ddr-sodimm
+    technology: ddr
+    # the 204-pin SODIMM socket (banks 16/17/18, HR, 800 Mbps): the CAPACITY
+    # memory system, MEASURED 2026-07-30 with the installed Crucial
+    # CT102464BF186D (8 GB DDR3L-1866 dual-rank, 16x Micron D9SGQ 4Gb x8;
+    # MIG stock module MT16KTF1G64HZ-1G6 at the board's DDR3-800 ceiling):
+    # calibration + byte-exact loopback across the mapped window, 3115/1778
+    # MiB/s PCIe-path peaks, high-address (3 GiB) proven; full-8G addressing
+    # needs a design built at addr_width=64. The prj text is mig_prj_xml
+    # below.
+    capacity_bytes: 8589934592
+    access: shared
+    mig_prj_xml: |
+      <?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+      <Project NoOfControllers="1">
+
+      <!-- dpv2 (ALINX AX7325B) SODIMM: Crucial CT102464BF186D.M16FP, 8 GB
+           DDR3L-1866 dual-rank, 16x Micron D9SGQ (4Gb x8) — run at the board's
+           HR-bank ceiling DDR3-800 (tCK 2500 ps), 1.5 V (dual-voltage module).
+           Modeled as the Micron stock module MT16KTF1G64HZ (same dies, same
+           dual-rank x8 organization: row 16 / col 10 / bank 3 per rank). Banks
+           16/17/18, 200 MHz differential system clock F20/E20 (bank 17). Pin
+           map transcribed from the AX7325B User Manual Part 4 pin table. -->
+
+        <ModuleName>Top_mig_7series_0_0</ModuleName>
+
+        <dci_inouts_inputs>1</dci_inouts_inputs>
+
+        <dci_inputs>1</dci_inputs>
+
+        <Debug_En>OFF</Debug_En>
+
+        <DataDepth_En>1024</DataDepth_En>
+
+        <LowPower_En>ON</LowPower_En>
+
+        <XADC_En>Disabled</XADC_En>
+
+        <TargetFPGA>xc7k325t-ffg900/-2</TargetFPGA>
+
+        <Version>4.2</Version>
+
+        <SystemClock>Differential</SystemClock>
+
+        <ReferenceClock>Use System Clock</ReferenceClock>
+
+        <SysResetPolarity>ACTIVE LOW</SysResetPolarity>
+
+        <BankSelectionFlag>FALSE</BankSelectionFlag>
+
+        <InternalVref>0</InternalVref>
+
+        <dci_hr_inouts_inputs>50 Ohms</dci_hr_inouts_inputs>
+
+        <dci_cascade>0</dci_cascade>
+
+        <Controller number="0">
+          <MemoryDevice>DDR3_SDRAM/SODIMMs/MT16KTF1G64HZ-1G6</MemoryDevice>
+          <TimePeriod>2500</TimePeriod>
+          <VccAuxIO>1.8V</VccAuxIO>
+          <PHYRatio>4:1</PHYRatio>
+          <InputClkFreq>200</InputClkFreq>
+          <UIExtraClocks>1</UIExtraClocks>
+          <MMCM_VCO>800</MMCM_VCO>
+          <MMCMClkOut0> 8.000</MMCMClkOut0>
+          <MMCMClkOut1>1</MMCMClkOut1>
+          <MMCMClkOut2>1</MMCMClkOut2>
+          <MMCMClkOut3>1</MMCMClkOut3>
+          <MMCMClkOut4>1</MMCMClkOut4>
+          <DataWidth>64</DataWidth>
+          <DeepMemory>1</DeepMemory>
+          <DataMask>1</DataMask>
+          <ECC>Disabled</ECC>
+          <Ordering>Strict</Ordering>
+          <BankMachineCnt>4</BankMachineCnt>
+          <RowAddress>16</RowAddress>
+          <ColAddress>10</ColAddress>
+          <BankAddress>3</BankAddress>
+          <MemoryVoltage>1.5V</MemoryVoltage>
+          <C0_MEM_SIZE>8589934592</C0_MEM_SIZE>
+          <UserMemoryAddressMap>BANK_ROW_COLUMN</UserMemoryAddressMap>
+          <PinSelection>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="F21" SLEW="" VCCAUX_IO="" name="ddr3_addr[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="K19" SLEW="" VCCAUX_IO="" name="ddr3_addr[10]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="G18" SLEW="" VCCAUX_IO="" name="ddr3_addr[11]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="K18" SLEW="" VCCAUX_IO="" name="ddr3_addr[12]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="G22" SLEW="" VCCAUX_IO="" name="ddr3_addr[13]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="D16" SLEW="" VCCAUX_IO="" name="ddr3_addr[14]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="L18" SLEW="" VCCAUX_IO="" name="ddr3_addr[15]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="D21" SLEW="" VCCAUX_IO="" name="ddr3_addr[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="E21" SLEW="" VCCAUX_IO="" name="ddr3_addr[2]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="F18" SLEW="" VCCAUX_IO="" name="ddr3_addr[3]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="H17" SLEW="" VCCAUX_IO="" name="ddr3_addr[4]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="B17" SLEW="" VCCAUX_IO="" name="ddr3_addr[5]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="J19" SLEW="" VCCAUX_IO="" name="ddr3_addr[6]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="C17" SLEW="" VCCAUX_IO="" name="ddr3_addr[7]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="J18" SLEW="" VCCAUX_IO="" name="ddr3_addr[8]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="C16" SLEW="" VCCAUX_IO="" name="ddr3_addr[9]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="H19" SLEW="" VCCAUX_IO="" name="ddr3_ba[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="H20" SLEW="" VCCAUX_IO="" name="ddr3_ba[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="J17" SLEW="" VCCAUX_IO="" name="ddr3_ba[2]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="K20" SLEW="" VCCAUX_IO="" name="ddr3_cas_n"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="D18" SLEW="" VCCAUX_IO="" name="ddr3_ck_n[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="D19" SLEW="" VCCAUX_IO="" name="ddr3_ck_n[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="D17" SLEW="" VCCAUX_IO="" name="ddr3_ck_p[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="E19" SLEW="" VCCAUX_IO="" name="ddr3_ck_p[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="L17" SLEW="" VCCAUX_IO="" name="ddr3_cke[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="G17" SLEW="" VCCAUX_IO="" name="ddr3_cke[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="F22" SLEW="" VCCAUX_IO="" name="ddr3_cs_n[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="C21" SLEW="" VCCAUX_IO="" name="ddr3_cs_n[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="K13" SLEW="" VCCAUX_IO="" name="ddr3_dm[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="H14" SLEW="" VCCAUX_IO="" name="ddr3_dm[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="D11" SLEW="" VCCAUX_IO="" name="ddr3_dm[2]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="E14" SLEW="" VCCAUX_IO="" name="ddr3_dm[3]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="F26" SLEW="" VCCAUX_IO="" name="ddr3_dm[4]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="C25" SLEW="" VCCAUX_IO="" name="ddr3_dm[5]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="D28" SLEW="" VCCAUX_IO="" name="ddr3_dm[6]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="G30" SLEW="" VCCAUX_IO="" name="ddr3_dm[7]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="L15" SLEW="" VCCAUX_IO="" name="ddr3_dq[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="H15" SLEW="" VCCAUX_IO="" name="ddr3_dq[10]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="G14" SLEW="" VCCAUX_IO="" name="ddr3_dq[11]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="H11" SLEW="" VCCAUX_IO="" name="ddr3_dq[12]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="H12" SLEW="" VCCAUX_IO="" name="ddr3_dq[13]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="G13" SLEW="" VCCAUX_IO="" name="ddr3_dq[14]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="G15" SLEW="" VCCAUX_IO="" name="ddr3_dq[15]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="K14" SLEW="" VCCAUX_IO="" name="ddr3_dq[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="D12" SLEW="" VCCAUX_IO="" name="ddr3_dq[16]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="A11" SLEW="" VCCAUX_IO="" name="ddr3_dq[17]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="D13" SLEW="" VCCAUX_IO="" name="ddr3_dq[18]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="E13" SLEW="" VCCAUX_IO="" name="ddr3_dq[19]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="J14" SLEW="" VCCAUX_IO="" name="ddr3_dq[2]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="F11" SLEW="" VCCAUX_IO="" name="ddr3_dq[20]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="E11" SLEW="" VCCAUX_IO="" name="ddr3_dq[21]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="A12" SLEW="" VCCAUX_IO="" name="ddr3_dq[22]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="F12" SLEW="" VCCAUX_IO="" name="ddr3_dq[23]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="B13" SLEW="" VCCAUX_IO="" name="ddr3_dq[24]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="A13" SLEW="" VCCAUX_IO="" name="ddr3_dq[25]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="B15" SLEW="" VCCAUX_IO="" name="ddr3_dq[26]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="C15" SLEW="" VCCAUX_IO="" name="ddr3_dq[27]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="B14" SLEW="" VCCAUX_IO="" name="ddr3_dq[28]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="A15" SLEW="" VCCAUX_IO="" name="ddr3_dq[29]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="L11" SLEW="" VCCAUX_IO="" name="ddr3_dq[3]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="E15" SLEW="" VCCAUX_IO="" name="ddr3_dq[30]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="F15" SLEW="" VCCAUX_IO="" name="ddr3_dq[31]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="A23" SLEW="" VCCAUX_IO="" name="ddr3_dq[32]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="D24" SLEW="" VCCAUX_IO="" name="ddr3_dq[33]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="E24" SLEW="" VCCAUX_IO="" name="ddr3_dq[34]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="E26" SLEW="" VCCAUX_IO="" name="ddr3_dq[35]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="E23" SLEW="" VCCAUX_IO="" name="ddr3_dq[36]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="B23" SLEW="" VCCAUX_IO="" name="ddr3_dq[37]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="D23" SLEW="" VCCAUX_IO="" name="ddr3_dq[38]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="G23" SLEW="" VCCAUX_IO="" name="ddr3_dq[39]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="K15" SLEW="" VCCAUX_IO="" name="ddr3_dq[4]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="B24" SLEW="" VCCAUX_IO="" name="ddr3_dq[40]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="C24" SLEW="" VCCAUX_IO="" name="ddr3_dq[41]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="C26" SLEW="" VCCAUX_IO="" name="ddr3_dq[42]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="A27" SLEW="" VCCAUX_IO="" name="ddr3_dq[43]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="A25" SLEW="" VCCAUX_IO="" name="ddr3_dq[44]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="A26" SLEW="" VCCAUX_IO="" name="ddr3_dq[45]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="B27" SLEW="" VCCAUX_IO="" name="ddr3_dq[46]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="D26" SLEW="" VCCAUX_IO="" name="ddr3_dq[47]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="D27" SLEW="" VCCAUX_IO="" name="ddr3_dq[48]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="A30" SLEW="" VCCAUX_IO="" name="ddr3_dq[49]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="L16" SLEW="" VCCAUX_IO="" name="ddr3_dq[5]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="C30" SLEW="" VCCAUX_IO="" name="ddr3_dq[50]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="D29" SLEW="" VCCAUX_IO="" name="ddr3_dq[51]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="C27" SLEW="" VCCAUX_IO="" name="ddr3_dq[52]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="B30" SLEW="" VCCAUX_IO="" name="ddr3_dq[53]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="E29" SLEW="" VCCAUX_IO="" name="ddr3_dq[54]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="E28" SLEW="" VCCAUX_IO="" name="ddr3_dq[55]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="F28" SLEW="" VCCAUX_IO="" name="ddr3_dq[56]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="F30" SLEW="" VCCAUX_IO="" name="ddr3_dq[57]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="H30" SLEW="" VCCAUX_IO="" name="ddr3_dq[58]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="G28" SLEW="" VCCAUX_IO="" name="ddr3_dq[59]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="J13" SLEW="" VCCAUX_IO="" name="ddr3_dq[6]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="H24" SLEW="" VCCAUX_IO="" name="ddr3_dq[60]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="G29" SLEW="" VCCAUX_IO="" name="ddr3_dq[61]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="H27" SLEW="" VCCAUX_IO="" name="ddr3_dq[62]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="H26" SLEW="" VCCAUX_IO="" name="ddr3_dq[63]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="K16" SLEW="" VCCAUX_IO="" name="ddr3_dq[7]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="J12" SLEW="" VCCAUX_IO="" name="ddr3_dq[8]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="J11" SLEW="" VCCAUX_IO="" name="ddr3_dq[9]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="L13" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="H16" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="B12" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[2]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="C14" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[3]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="E25" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[4]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="A28" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[5]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="B29" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[6]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="F27" SLEW="" VCCAUX_IO="" name="ddr3_dqs_n[7]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="L12" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="J16" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="C12" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[2]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="D14" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[3]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="F25" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[4]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="B28" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[5]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="C29" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[6]"/>
+            <Pin IN_TERM="" IOSTANDARD="DIFF_SSTL15" PADName="G27" SLEW="" VCCAUX_IO="" name="ddr3_dqs_p[7]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="D22" SLEW="" VCCAUX_IO="" name="ddr3_odt[0]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="H22" SLEW="" VCCAUX_IO="" name="ddr3_odt[1]"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="G20" SLEW="" VCCAUX_IO="" name="ddr3_ras_n"/>
+            <Pin IN_TERM="" IOSTANDARD="LVCMOS15" PADName="F17" SLEW="" VCCAUX_IO="" name="ddr3_reset_n"/>
+            <Pin IN_TERM="" IOSTANDARD="SSTL15" PADName="H21" SLEW="" VCCAUX_IO="" name="ddr3_we_n"/>
+          </PinSelection>
+          <System_Clock>
+            <Pin Bank="17" PADName="F20/E20(CC_P/N)" name="sys_clk_p/n"/>
+          </System_Clock>
+          <System_Control>
+            <Pin Bank="Select Bank" PADName="No connect" name="sys_rst"/>
+            <Pin Bank="Select Bank" PADName="No connect" name="init_calib_complete"/>
+            <Pin Bank="Select Bank" PADName="No connect" name="tg_compare_error"/>
+          </System_Control>
+          <TimingParameters>
+            <Parameters tcke="7.5" tfaw="40" tras="35" trcd="13.75" trefi="7.8" trfc="260.0" trp="13.75" trrd="7.5" trtp="7.5" twtr="7.5"/>
+          </TimingParameters>
+          <mrBurstLength name="Burst Length">8 - Fixed</mrBurstLength>
+          <mrBurstType name="Read Burst Type and Length">Sequential</mrBurstType>
+          <mrCasLatency name="CAS Latency">6</mrCasLatency>
+          <mrMode name="Mode">Normal</mrMode>
+          <mrDllReset name="DLL Reset">No</mrDllReset>
+          <mrPdMode name="DLL control for precharge PD">Slow Exit</mrPdMode>
+          <emrDllEnable name="DLL Enable">Enable</emrDllEnable>
+          <emrOutputDriveStrength name="Output Driver Impedance Control">RZQ/7</emrOutputDriveStrength>
+          <emrMirrorSelection name="Address Mirroring">Disable</emrMirrorSelection>
+          <emrCSSelection name="Controller Chip Select Pin">Enable</emrCSSelection>
+          <emrRTT name="RTT (nominal) - On Die Termination (ODT)">RZQ/4</emrRTT>
+          <emrPosted name="Additive Latency (AL)">0</emrPosted>
+          <emrOCD name="Write Leveling Enable">Enabled</emrOCD>
+          <emrDQS name="TDQS enable">Enabled</emrDQS>
+          <emrRDQS name="Qoff">Output Buffer Enabled</emrRDQS>
+          <mr2PartialArraySelfRefresh name="Partial-Array Self Refresh">Full Array</mr2PartialArraySelfRefresh>
+          <mr2CasWriteLatency name="CAS write latency">5</mr2CasWriteLatency>
+          <mr2AutoSelfRefresh name="Auto Self Refresh">Enabled</mr2AutoSelfRefresh>
+          <mr2SelfRefreshTempRange name="High Temparature Self Refresh Rate">Normal</mr2SelfRefreshTempRange>
+          <mr2RTTWR name="RTT_WR - Dynamic On Die Termination (ODT)">Dynamic ODT off</mr2RTTWR>
+          <PortInterface>AXI</PortInterface>
+          <AXIParameters>
+            <C0_C_RD_WR_ARB_ALGORITHM>RD_PRI_REG</C0_C_RD_WR_ARB_ALGORITHM>
+            <C0_S_AXI_ADDR_WIDTH>33</C0_S_AXI_ADDR_WIDTH>
+            <C0_S_AXI_DATA_WIDTH>512</C0_S_AXI_DATA_WIDTH>
+            <C0_S_AXI_ID_WIDTH>4</C0_S_AXI_ID_WIDTH>
+            <C0_S_AXI_SUPPORTS_NARROW_BURST>0</C0_S_AXI_SUPPORTS_NARROW_BURST>
+          </AXIParameters>
+        </Controller>
+
+
+      </Project>
+    bandwidth_bytes_per_s: 6400000000
+    constraints_xdc: |
+      set_property PACKAGE_PIN C19 [get_ports LED_A4]
+      set_property IOSTANDARD LVCMOS15 [get_ports LED_A4]
+host_link:
+  _target_: dau_build.platforms.HostLink
+  interface: pcie-xdma
+  pcie_lanes: 8
+  # the trained width and speed are host facts (expected_link_width,
+  # expected_link_speed_gts on the host option extending this board)
+  # the proven dpv1 47-parameter personality verbatim with the audited
+  # x8/Kintex-7 delta (found 2026-07-16 by XCI diff on
+  # Vivado 2025.2 / xdma 4.2 / xc7k325tffg900-2):
+  #   pl_link_cap_max_link_width: X4 -> X8
+  #   axisten_freq: 125 -> 250 (the only value the IP accepts at Gen2 x8
+  #     with the 128-bit AXI datapath; 125 is rejected outright)
+  # Every other parameter batch-applies unchanged and validate_ip passes;
+  # the class-code / MSI-X BIR / SRIOV-VF values propagate to the same
+  # resolved values as on dpv1. PF0 device id stays 7011 (the
+  # BAR identity block is authoritative). NOTE: axi_aclk is therefore
+  # 250 MHz on dpv2 (125 on dpv1) — shell logic timing closes or fails
+  # against that clock, and the DDR shell's XADC DCLK setting must follow.
+  xdma_personality:
+    _target_: dau_build.platforms.XdmaPersonality
+    params:
+      mode_selection: "Advanced"
+      pl_link_cap_max_link_width: "X8"
+      pl_link_cap_max_link_speed: "5.0_GT/s"
+      axi_data_width: "128_bit"
+      axisten_freq: "250"
+      xdma_axi_intf_mm: "AXI_Memory_Mapped"
+      xdma_rnum_chnl: "1"
+      xdma_wnum_chnl: "1"
+      xdma_sts_ports: "false"
+      axilite_master_en: "true"
+      axilite_master_size: "128"
+      axilite_master_scale: "Kilobytes"
+      axil_master_64bit_en: "true"
+      axil_master_prefetchable: "true"
+      xdma_pcie_64bit_en: "true"
+      xdma_pcie_prefetchable: "true"
+      plltype: "QPLL1"
+      cfg_mgmt_if: "false"
+      copy_pf0: "true"
+      runbit_fix: "false"
+      en_ext_ch_gt_drp: "false"
+      en_pcie_drp: "false"
+      en_transceiver_status_ports: "false"
+      enable_gen4: "false"
+      vendor_id: "10EE"
+      pf0_device_id: "7011"
+      pf0_Use_Class_Code_Lookup_Assistant: "false"
+      pf0_base_class_menu: "Device_was_built_before_Class_Code_definitions_were_finalized"
+      pf0_sub_class_interface_menu: "All_currently_implemented_devices_except_VGA-compatible_devices"
+      pf0_class_code: "120000"
+      pf0_class_code_base: "12"
+      pf0_class_code_sub: "00"
+      pf0_class_code_interface: "00"
+      pf0_subsystem_vendor_id: "0"
+      pf0_subsystem_id: "0"
+      pf0_msix_cap_table_bir: "BAR_3:2"
+      pf0_msix_cap_pba_bir: "BAR_3:2"
+      pf1_msix_cap_table_size: "000"
+      pf1_msix_cap_table_offset: "00000000"
+      pf1_msix_cap_pba_offset: "00000000"
+      PF0_DEVICE_ID_mqdma: "9024"
+      PF2_DEVICE_ID_mqdma: "9024"
+      PF3_DEVICE_ID_mqdma: "9024"
+      PF0_SRIOV_VF_DEVICE_ID: "0000"
+      PF1_SRIOV_VF_DEVICE_ID: "A134"
+      PF2_SRIOV_VF_DEVICE_ID: "A234"
+      PF3_SRIOV_VF_DEVICE_ID: "A334"
+# NO PLACEHOLDERS REMAIN: every hardware-derived fact above is measured
+# on silicon (first power + both memory systems + shell reservation,
+# 2026-07-30) — real builds compose from this config alone.
+placeholders: []

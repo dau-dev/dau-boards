@@ -1,0 +1,162 @@
+[build-system]
+requires = [
+    "hatchling",
+]
+build-backend = "hatchling.build"
+
+[project]
+name = "dau-boards"
+authors = [
+    {name = "the dau-boards authors", email = "dev@dau.dev"},
+]
+description = "Board registry for dau: platform options for FPGA cards"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+version = "0.0.0"
+requires-python = ">=3.12"
+keywords = []
+
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Python :: Implementation :: PyPy",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+]
+
+dependencies = [
+    # the options instantiate dau_build.platforms models; the memory tiers
+    # state the MIG project text, first read in 0.30.0
+    "dau-build>=0.30",
+    # the search-path bridge that honours the hydra.lernaplugins entry point below
+    "lerna>=2.0.4",
+]
+
+[project.optional-dependencies]
+develop = [
+    "build",
+    "bump-my-version",
+    "check-dist",
+    "codespell",
+    "hatchling",
+    "mdformat",
+    "mdformat-myst",
+    "mdformat-tables>=1",
+    "pytest",
+    "pytest-cov",
+    "ruff",
+    "twine",
+    "ty",
+    "uv",
+    "wheel",
+]
+
+[project.scripts]
+
+# puts the board options on the hydra search path, where
+# `platform=platforms/<vendor>/<board>` selects one
+[project.entry-points."hydra.lernaplugins"]
+dau-boards = "pkg:dau_boards.config"
+
+[project.urls]
+Repository = "https://github.com/dau-dev/dau-boards"
+Homepage = "https://github.com/dau-dev/dau-boards"
+
+[tool.bumpversion]
+current_version = "0.0.0"
+commit = true
+tag = true
+commit_args = "-s"
+
+[[tool.bumpversion.files]]
+filename = "dau_boards/__init__.py"
+search = '__version__ = "{current_version}"'
+replace = '__version__ = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = 'version = "{current_version}"'
+replace = 'version = "{new_version}"'
+
+[tool.coverage.run]
+branch = true
+omit = [
+    "dau_boards/tests/integration/*",
+]
+
+[tool.coverage.report]
+exclude_also = [
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+    "@(abc\\.)?abstractmethod",
+]
+ignore_errors = true
+fail_under = 50
+
+[tool.hatch.build]
+artifacts = []
+
+[tool.hatch.build.sources]
+src = "/"
+
+[tool.hatch.build.targets.sdist]
+packages = [
+    "dau_boards",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "dau_boards",
+]
+
+[tool.hatch.build.targets.wheel.shared-data]
+
+[tool.pytest.ini_options]
+addopts = [
+    "-vvv",
+    "--junitxml=junit.xml",
+]
+testpaths = "dau_boards/tests"
+
+[tool.ruff]
+line-length = 150
+
+[tool.ruff.lint]
+extend-select = [
+    "I",
+]
+
+[tool.ruff.lint.isort]
+combine-as-imports = true
+default-section = "third-party"
+known-first-party = [
+    "dau_boards",
+]
+section-order = [
+    "future",
+    "standard-library",
+    "third-party",
+    "first-party",
+    "local-folder",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = [
+    "F401",
+    "F403",
+]
+
+[tool.yardang]
+title = "dau boards"
+root = "README.md"
+pages = [
+    "docs/src/how-to/add-a-board.md",
+    "docs/src/how-to/develop.md",
+    "docs/src/reference/boards.md",
+]
+use-autoapi = true
+

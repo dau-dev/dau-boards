@@ -1,0 +1,22 @@
+# @package platform
+
+# dpv2 with its CAPACITY memory system selected: the installed 8 GB SODIMM
+# instead of the 2 GB onboard DDR3. Same board, same personality, same
+# everything else — only the memory system differs, so this inherits dpv2
+# rather than restating it.
+#
+# The SODIMM is HR-bank DDR3-800 (raw 6.4 GB/s) against the onboard's
+# HP-bank DDR3-1600 (12.8 GB/s), so this is the CAPACITY choice, not the
+# bandwidth one: it doubles-and-then-some what fits resident and costs
+# read throughput. Both systems calibrated byte-exact on silicon
+# 2026-07-30; each tier has its own controller project text.
+#
+# Addressing past 4 GiB needs a design built at addr_width=64 — the shell's
+# register block decodes the high half only when the master is wider
+# (dau-build#151), and the host writes both halves (dau-driver#52).
+defaults:
+  - platforms/dau/dpv2
+  - _self_
+
+name: dpv2-sodimm
+active_memory_tier: ddr-sodimm
