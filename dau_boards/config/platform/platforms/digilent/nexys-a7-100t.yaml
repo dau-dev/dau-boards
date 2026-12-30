@@ -1,0 +1,74 @@
+# @package platform
+
+# Digilent Nexys A7-100T (Artix-7 XC7A100T) as data: a demonstration board
+# with no PCIe endpoint. The host reaches it over the programming cable and
+# its shared memory is block RAM, so it runs a small design correctly and
+# never faster than a host. The 128 MiB DDR2 is declared and not yet
+# reachable: its controller needs a 200 MHz reference derived from the one
+# 100 MHz oscillator, which the shell generator does not build.
+# Sources: the Nexys A7 reference manual and Digilent's master XDC for the
+# pins, the Artix-7 data sheet (DS180) for the part totals.
+_target_: dau_build.platforms.PlatformDefinition
+name: nexys-a7-100t
+part: xc7a100tcsg324-1
+platform_id: NXA7
+programmer:
+  _target_: dau_build.programmers.OpenFpgaLoaderProgrammer
+# the block RAM controller presents 64 bits
+width_tiers: [64]
+constraints_xdc: |
+  set_property -dict {PACKAGE_PIN E3 IOSTANDARD LVCMOS33} [get_ports board_clk]
+  create_clock -name board_clk -period 10.000 [get_ports board_clk]
+
+  set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
+  set_property CONFIG_VOLTAGE 3.3 [current_design]
+  set_property CFGBVS VCCO [current_design]
+# Placeable datapath capacity. A placed build of a four-lane scan design
+# (Vivado 2025.2, 2026-12-29, timing met at 100 MHz) used 17,149 LUT /
+# 26,139 FF / 69 block RAM tiles, of which the design synthesized alone is
+# 11,518 LUT / 17,377 FF and no block RAM: the rest is the shell (the two
+# JTAG masters, the interconnect and the 64 BRAM36 of the shared memory
+# below). Budget = the part totals (63,400 / 126,800 / 135 / 240) minus a
+# rounded 6K LUT / 9K FF / 70 BRAM36 reservation.
+budget:
+  _target_: dau_build.platforms.ResourceBudget
+  lut: 57400
+  ff: 117800
+  bram36: 65
+  dsp: 240
+  lutram: 19000
+  dsp_multiplier_bits: [25, 18]
+ddr_staging:
+  _target_: dau_build.platforms.DdrStaging
+  tier: mem
+  input_addresses: [0x00000, 0x10000]
+  input_bytes: 0x10000
+  output_address: 0x20000
+  output_bytes: 0x20000
+  address_align: 0x1000
+active_memory_tier: mem
+storage_tiers:
+  - _target_: dau_build.platforms.StorageTier
+    name: bram
+    technology: bram
+    capacity_bytes: 299520   # 65 BRAM36 x 4608 B, the budgeted envelope
+    access: owned
+  - _target_: dau_build.platforms.StorageTier
+    name: mem
+    technology: bram
+    capacity_bytes: 262144   # 64 BRAM36 at 64 bits wide
+    access: shared
+  - _target_: dau_build.platforms.StorageTier
+    name: ddr2
+    technology: ddr
+    capacity_bytes: 134217728   # MT47H64M16HR-25E, 16 bits wide
+    access: shared
+host_link:
+  _target_: dau_build.platforms.HostLink
+  interface: jtag-axi
+  jtag_axi:
+    _target_: dau_build.platforms.JtagAxiMasters
+    clock_hz: 100000000
+# built and timed, never run on a board
+placeholders:
+  - host_link

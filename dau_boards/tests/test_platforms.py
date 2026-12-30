@@ -12,6 +12,19 @@ BOARDS = {
     "platforms/dau/dpv2": ("dpv2", "xc7k325tffg900-2", "DPV2"),
     "platforms/dau/dpv2-sodimm": ("dpv2-sodimm", "xc7k325tffg900-2", "DPV2"),
     "platforms/dau/dpv3": ("dpv3", "xcvu9p-flgb2104-2-i", "DPV3"),
+    "platforms/digilent/arty-z7-20": ("arty-z7-20", "xc7z020clg400-1", "AZ72"),
+    "platforms/digilent/basys3": ("basys3", "xc7a35tcpg236-1", "BSY3"),
+    "platforms/digilent/nexys-a7-100t": ("nexys-a7-100t", "xc7a100tcsg324-1", "NXA7"),
+    "platforms/realdigital/aup-zu3-8gb": ("aup-zu3-8gb", "xczu3eg-sfvc784-2-e", "AUP3"),
+    "platforms/xilinx/ac701": ("ac701", "xc7a200tfbg676-2", "A701"),
+}
+# the values a board described from documents has not had measured on it
+UNMEASURED = {
+    "platforms/digilent/arty-z7-20": ("ddr_staging", "host_link"),
+    "platforms/digilent/basys3": ("host_link",),
+    "platforms/digilent/nexys-a7-100t": ("host_link",),
+    "platforms/realdigital/aup-zu3-8gb": ("ddr_staging", "host_link"),
+    "platforms/xilinx/ac701": ("width_tiers", "host_link"),
 }
 REFERENCE = Path(__file__).parents[2] / "docs" / "src" / "reference" / "boards.md"
 
@@ -40,8 +53,20 @@ def test_a_board_states_no_host_facts(option: str) -> None:
 
 
 @pytest.mark.parametrize("option", sorted(BOARDS))
-def test_a_board_is_measured(option: str) -> None:
-    assert not resolve_platform(option).placeholders
+def test_a_board_names_what_is_not_measured(option: str) -> None:
+    assert resolve_platform(option).placeholders == UNMEASURED.get(option, ())
+
+
+@pytest.mark.parametrize("option", sorted(BOARDS))
+def test_a_board_carries_one_host_bridge(option: str) -> None:
+    platform = resolve_platform(option)
+    link = platform.host_link
+    if link.jtag_axi is None and link.processor is None:
+        assert link.pcie_lanes == link.xdma_personality.link_width()
+    else:
+        assert link.pcie_lanes is None and not link.xdma_personality.params
+    # a processor bridge and the processor's DDR come together
+    assert (link.processor is None) == (platform.memory.processor_port is None)
 
 
 def test_the_sodimm_option_changes_only_the_memory_tier() -> None:
