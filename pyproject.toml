@@ -29,9 +29,9 @@ classifiers = [
 ]
 
 dependencies = [
-    # the options instantiate dau_build.platforms models; the memory tiers
-    # state the MIG project text, first read in 0.30.0
-    "dau-build>=0.30",
+    # the options instantiate dau_build.platforms models; the JTAG to AXI and
+    # processor host bridges are first in 0.30.1
+    "dau-build>=0.30.1",
     # the search-path bridge that honours the hydra.lernaplugins entry point below
     "lerna>=2.0.4",
 ]

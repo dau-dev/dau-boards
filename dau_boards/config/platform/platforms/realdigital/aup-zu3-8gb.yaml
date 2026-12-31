@@ -1,0 +1,275 @@
+# @package platform
+
+# AUP-ZU3 8 GB (Zynq UltraScale+ XCZU3EG, 8 GB DDR4 on the processor) as
+# data: an AMD University Program board, designed and built by Real Digital.
+# The processor system is the host bridge and the memory: the host is the
+# board's own four Cortex-A53 cores, which reach the shell's registers
+# through M_AXI_HPM0_FPD, and the job reaches the processor's DDR4 through
+# S_AXI_HP0_FPD, so the host stages data in its own RAM and nothing copies
+# it over a link. A demonstration board.
+# Sources: Real Digital's board files (RealDigitalOrg/aup-zu3-bsp,
+# board-files/aup-zu3-8gb/1.0/preset.xml, 2025-06-25) for the processor's
+# configuration (DDR4 geometry and timing, MIO, the 33.333 MHz reference,
+# the 100 MHz pl_clk0); the zynq_ultra_ps_e v3.5 IP in Vivado 2025.2 (its
+# IP-XACT component.xml and bd.tcl) for the port, pin and segment names, the
+# M_AXI_HPM0_FPD window (0xA000_0000, 256 MB) and the S_AXI_HP0_FPD DDR
+# segments (HP0_DDR_LOW, the low 2 GB at 0).
+_target_: dau_build.platforms.PlatformDefinition
+name: aup-zu3-8gb
+part: xczu3eg-sfvc784-2-e
+platform_id: AUP3
+# a JTAG load of the logic. NOT MEASURED: the processor has to be up, with
+# its fabric clock running, before the shell does anything, so on a running
+# board the natural loader is the board's own Linux (fpga_manager), which no
+# programmer here drives yet
+programmer:
+  _target_: dau_build.programmers.OpenFpgaLoaderProgrammer
+# S_AXI_HP0_FPD is 128 bits wide
+width_tiers: [64, 128]
+# Placeable datapath capacity. A placed build of a four-lane scan design
+# (Vivado 2025.2, 2026-12-29, timing met at 100 MHz, WNS +5.177 ns) used
+# 13,306 LUT / 19,622 FF / no block RAM / 16 DSP, of which the design is
+# 11,274 LUT / 17,378 FF / 16 DSP: the rest, 2,032 LUT / 2,244 FF, is the
+# shell (the reset block and the two interconnects; the processor system is
+# hard logic). Budget = what the tools report available (70,560 / 141,120 /
+# 216 / 360, 28,800 LUT as memory) minus a rounded 3K LUT / 3K FF
+# reservation.
+budget:
+  _target_: dau_build.platforms.ResourceBudget
+  lut: 67560
+  ff: 138120
+  bram36: 216
+  dsp: 360
+  lutram: 28800
+  dsp_multiplier_bits: [27, 18]
+# 1 GB of the low 2 GB the shell maps. NOT MEASURED: the board's OS image
+# has to keep this range from Linux (a reserved-memory node in its device
+# tree), and none does yet.
+ddr_staging:
+  _target_: dau_build.platforms.DdrStaging
+  tier: ps-ddr
+  # two input regions so a job can stage the next batch while one runs
+  input_addresses: [0x40000000, 0x58000000]
+  input_bytes: 0x18000000
+  output_address: 0x70000000
+  output_bytes: 0x10000000
+  address_align: 0x1000
+storage_tiers:
+  - _target_: dau_build.platforms.StorageTier
+    name: bram
+    technology: bram
+    capacity_bytes: 995328   # 216 BRAM36 x 4608 B, the budgeted envelope
+    access: owned
+  - _target_: dau_build.platforms.StorageTier
+    name: ps-ddr
+    technology: ddr
+    # the low 2 GB of the 8 GB (four x8 16 Gb DDR4 parts on a 32-bit bus,
+    # PSU__DDRC__* below): HP0_DDR_LOW. The other 6 GB sit above
+    # 0x8_0000_0000, beyond the window the shell maps, and stay the host's.
+    capacity_bytes: 2147483648
+    access: shared
+    # ESTIMATE, not measured: S_AXI_HP0_FPD is 128 bits at 100 MHz,
+    # 1.6 GB/s peak, and published Zynq UltraScale+ measurements run HP
+    # ports near line rate; the 32-bit DDR4-2400 (9.6 GB/s) is not the limit
+    bandwidth_bytes_per_s: 1500000000
+    processor_port:
+      _target_: dau_build.platforms.ProcessorPort
+      interface: S_AXI_HP0_FPD
+      clock_pin: saxihp0_fpd_aclk
+      segment: SAXIGP2/HP0_DDR_LOW
+host_link:
+  _target_: dau_build.platforms.HostLink
+  interface: processor
+  # ESTIMATES, not measured. The board is its own host, so these sit here.
+  # h2c is one A53's copy into the staging range through a write-combine
+  # mapping (published single-core A53 copies run 0.9 to 2.1 GB/s); the tail
+  # is a PCIe board's measured library time per job, scaled for Python on a
+  # 1.2 GHz A53 (a read through an FPD master port is about 0.6 us); the
+  # knee is where that tail is an eighth of a batch's copy, since a copy has
+  # no setup of its own
+  dma_knee_bytes: 50331648
+  job_tail_seconds: 0.004
+  h2c_bytes_per_s: 1500000000
+  processor:
+    _target_: dau_build.platforms.ProcessorSystem
+    vlnv: xilinx.com:ip:zynq_ultra_ps_e
+    # PSU__CRL_APB__PL0_REF_CTRL__FREQMHZ below; the PLL divides it to
+    # 99.999985 MHz
+    clock_hz: 100000000
+    clock_pin: pl_clk0
+    reset_pin: pl_resetn0
+    register_master: M_AXI_HPM0_FPD
+    register_clock_pin: maxihpm0_fpd_aclk
+    register_base: 0xA0000000
+    # Real Digital's preset verbatim, in its order, with the ports the shell
+    # uses changed
+    params:
+      PSU__PRESET_APPLIED: "1"
+      PSU_BANK_0_IO_STANDARD: "LVCMOS33"
+      PSU_BANK_1_IO_STANDARD: "LVCMOS33"
+      PSU_BANK_2_IO_STANDARD: "LVCMOS33"
+      PSU_BANK_3_IO_STANDARD: "LVCMOS18"
+      PSU__GPIO0_MIO__PERIPHERAL__ENABLE: "1"
+      PSU__GPIO1_MIO__PERIPHERAL__ENABLE: "1"
+      PSU__GPIO2_MIO__PERIPHERAL__ENABLE: "1"
+      PSU__I2C0__PERIPHERAL__ENABLE: "1"
+      PSU__I2C0__PERIPHERAL__IO: "MIO 34 .. 35"
+      PSU__I2C1__PERIPHERAL__ENABLE: "1"
+      PSU__I2C1__PERIPHERAL__IO: "MIO 36 .. 37"
+      PSU__QSPI__PERIPHERAL__ENABLE: "0"
+      PSU__SD0__GRP_CD__ENABLE: "1"
+      PSU__SD0__GRP_CD__IO: "MIO 24"
+      PSU__SD0__GRP_POW__ENABLE: "0"
+      PSU__SD0__GRP_WP__ENABLE: "0"
+      PSU__SD0__PERIPHERAL__ENABLE: "1"
+      PSU__SD0__DATA_TRANSFER_MODE: "4Bit"
+      PSU__SD0__PERIPHERAL__IO: "MIO 13 .. 16 21 22"
+      PSU__SD0__SLOT_TYPE: "SD 2.0"
+      PSU__SD1__PERIPHERAL__ENABLE: "0"
+      PSU__SPI0__PERIPHERAL__ENABLE: "0"
+      PSU__SPI1__PERIPHERAL__ENABLE: "0"
+      PSU__UART0__PERIPHERAL__ENABLE: "0"
+      PSU__UART1__PERIPHERAL__ENABLE: "1"
+      PSU__UART1__PERIPHERAL__IO: "MIO 32 .. 33"
+      PSU__USB0__PERIPHERAL__ENABLE: "1"
+      PSU__USB0__PERIPHERAL__IO: "MIO 52 .. 63"
+      PSU__USB0__RESET__ENABLE: "1"
+      PSU__USB0__RESET__IO: "MIO 76"
+      PSU__USB1__PERIPHERAL__ENABLE: "1"
+      PSU__USB1__PERIPHERAL__IO: "MIO 64 .. 75"
+      PSU__USB1__RESET__ENABLE: "0"
+      PSU__USE__IRQ0: "1"
+      # the changes to the preset: the register aperture on M_AXI_HPM0_FPD
+      # (GP0) in place of M_AXI_HPM0_LPD (GP2), and S_AXI_HP0_FPD (S_AXI_GP2)
+      # as the job's way to the DDR
+      PSU__USE__M_AXI_GP0: "1"
+      PSU__USE__M_AXI_GP1: "0"
+      PSU__USE__M_AXI_GP2: "0"
+      PSU__USE__S_AXI_GP2: "1"
+      PSU__SATA__PERIPHERAL__ENABLE: "0"
+      PSU__USB3_0__PERIPHERAL__ENABLE: "1"
+      PSU__USB3_0__PERIPHERAL__IO: "GT Lane2"
+      PSU__USB3_1__PERIPHERAL__ENABLE: "1"
+      PSU__USB3_1__PERIPHERAL__IO: "GT Lane3"
+      PSU__USB__RESET__MODE: "Shared MIO Pin"
+      PSU__USB__RESET__POLARITY: "Active Low"
+      PSU__DDRC__VREF: "1"
+      PSU__DDRC__ECC: "Disabled"
+      PSU__DDRC__BUS_WIDTH: "32 Bit"
+      PSU__DDRC__DRAM_WIDTH: "8 Bits"
+      PSU__DDRC__MEMORY_TYPE: "DDR 4"
+      PSU__DDRC__COMPONENTS: "Components"
+      PSU__DDRC__SPEED_BIN: "DDR4_2400T"
+      PSU__CRF_APB__DDR_CTRL__FREQMHZ: "1200"
+      PSU__DDRC__DEVICE_CAPACITY: "16384 MBits"
+      PSU__DDRC__BG_ADDR_COUNT: "2"
+      PSU__DDRC__BANK_ADDR_COUNT: "2"
+      PSU__DDRC__ROW_ADDR_COUNT: "17"
+      PSU__DDRC__COL_ADDR_COUNT: "10"
+      PSU__DDRC__CL: "17"
+      PSU__DDRC__CWL: "16"
+      PSU__DDRC__T_RCD: "17"
+      PSU__DDRC__T_RP: "17"
+      PSU__DDRC__T_RC: "46.16"
+      PSU__DDRC__T_RAS_MIN: "32.0"
+      PSU__DDRC__T_FAW: "30.0"
+      PSU__DDRC__DDR4_T_REF_MODE: "0"
+      PSU__DDRC__DDR4_T_REF_RANGE: "Normal (0-85)"
+      PSU__DDRC__PHY_DBI_MODE: "0"
+      PSU__DDRC__PARITY_ENABLE: "0"
+      PSU__DDRC__CLOCK_STOP_EN: "0"
+      PSU__DDRC__DDR4_CAL_MODE_ENABLE: "0"
+      PSU__DDRC__DDR4_CRC_CONTROL: "0"
+      PSU__DDRC__TRAIN_DATA_EYE: "1"
+      PSU__DDRC__TRAIN_READ_GATE: "1"
+      PSU__DDRC__TRAIN_WRITE_LEVEL: "1"
+      PSU__DDRC__DDR4_ADDR_MAPPING: "1"
+      PSU__DDRC__BRC_MAPPING: "BANK_ROW_COL"
+      PSU__DDRC__DM_DBI: "DM_NO_DBI"
+      PSU__DDRC__PER_BANK_REFRESH: "0"
+      PSU__DDRC__FGRM: "1X"
+      PSU__DDRC__LP_ASR: "manual normal"
+      PSU__DDRC__DIMM_ADDR_MIRROR: "0"
+      PSU__DDRC__STATIC_RD_MODE: "0"
+      PSU__DDRC__SELF_REF_ABORT: "0"
+      PSU__DISPLAYPORT__LANE0__ENABLE: "1"
+      PSU__DISPLAYPORT__LANE0__IO: "GT Lane1"
+      PSU__DISPLAYPORT__LANE1__ENABLE: "1"
+      PSU__DISPLAYPORT__LANE1__IO: "GT Lane0"
+      PSU__DISPLAYPORT__PERIPHERAL__ENABLE: "1"
+      PSU__DPAUX__PERIPHERAL__ENABLE: "1"
+      PSU__DPAUX__PERIPHERAL__IO: "MIO 27 .. 30"
+      PSU__DP__LANE_SEL: "Dual Lower"
+      PSU__DP__REF_CLK_FREQ: "27"
+      PSU__DP__REF_CLK_SEL: "Ref Clk0"
+      PSU__PSS_REF_CLK__FREQMHZ: "33.33333"
+      PSU__USB0__REF_CLK_SEL: "Ref Clk1"
+      PSU__USB0__REF_CLK_FREQ: "100"
+      PSU__USB1__REF_CLK_SEL: "Ref Clk1"
+      PSU__USB1__REF_CLK_FREQ: "100"
+      PSU__OVERRIDE__BASIC_CLOCK: "0"
+      PSU__CRF_APB__APLL_CTRL__SRCSEL: "PSS_REF_CLK"
+      PSU__CRF_APB__DPLL_CTRL__SRCSEL: "PSS_REF_CLK"
+      PSU__CRF_APB__VPLL_CTRL__SRCSEL: "PSS_REF_CLK"
+      PSU__CRL_APB__IOPLL_CTRL__SRCSEL: "PSS_REF_CLK"
+      PSU__CRL_APB__RPLL_CTRL__SRCSEL: "PSS_REF_CLK"
+      PSU__CRL_APB__CPU_R5_CTRL__SRCSEL: "IOPLL"
+      PSU__CRL_APB__CPU_R5_CTRL__FREQMHZ: "500"
+      PSU__CRL_APB__SDIO0_REF_CTRL__SRCSEL: "IOPLL"
+      PSU__CRL_APB__SDIO0_REF_CTRL__FREQMHZ: "200"
+      PSU__CRL_APB__UART0_REF_CTRL__SRCSEL: "IOPLL"
+      PSU__CRL_APB__UART0_REF_CTRL__FREQMHZ: "100"
+      PSU__CRL_APB__UART1_REF_CTRL__SRCSEL: "IOPLL"
+      PSU__CRL_APB__UART1_REF_CTRL__FREQMHZ: "100"
+      PSU__CRL_APB__I2C0_REF_CTRL__SRCSEL: "IOPLL"
+      PSU__CRL_APB__I2C0_REF_CTRL__FREQMHZ: "100"
+      PSU__CRL_APB__I2C1_REF_CTRL__SRCSEL: "IOPLL"
+      PSU__CRL_APB__I2C1_REF_CTRL__FREQMHZ: "100"
+      PSU__CRL_APB__USB0_BUS_REF_CTRL__SRCSEL: "IOPLL"
+      PSU__CRL_APB__USB0_BUS_REF_CTRL__FREQMHZ: "250"
+      PSU__CRL_APB__USB1_BUS_REF_CTRL__SRCSEL: "IOPLL"
+      PSU__CRL_APB__USB1_BUS_REF_CTRL__FREQMHZ: "250"
+      PSU__CRL_APB__USB3_DUAL_REF_CTRL__SRCSEL: "IOPLL"
+      PSU__CRL_APB__USB3_DUAL_REF_CTRL__FREQMHZ: "20"
+      PSU__FPGA_PL0_ENABLE: "1"
+      PSU__CRL_APB__PL0_REF_CTRL__SRCSEL: "IOPLL"
+      PSU__CRL_APB__PL0_REF_CTRL__FREQMHZ: "100"
+      PSU__FPGA_PL1_ENABLE: "0"
+      PSU__FPGA_PL2_ENABLE: "0"
+      PSU__FPGA_PL3_ENABLE: "0"
+      PSU__CRL_APB__DBG_LPD_CTRL__SRCSEL: "IOPLL"
+      PSU__CRL_APB__DBG_LPD_CTRL__FREQMHZ: "250"
+      PSU__CRF_APB__ACPU_CTRL__SRCSEL: "APLL"
+      PSU__CRF_APB__ACPU_CTRL__FREQMHZ: "1200"
+      PSU__CRF_APB__GPU_REF_CTRL__SRCSEL: "DPLL"
+      PSU__CRF_APB__GPU_REF_CTRL__FREQMHZ: "600"
+      PSU__CRF_APB__DDR_CTRL__SRCSEL: "DPLL"
+      PSU__CRF_APB__DP_VIDEO_REF_CTRL__SRCSEL: "DPLL"
+      PSU__CRF_APB__DP_STC_REF_CTRL__SRCSEL: "RPLL"
+      PSU__CRF_APB__DP_AUDIO_REF_CTRL__SRCSEL: "RPLL"
+      PSU__CRF_APB__DBG_FPD_CTRL__SRCSEL: "IOPLL"
+      PSU__CRF_APB__DBG_FPD_CTRL__FREQMHZ: "250"
+      PSU__CRF_APB__DBG_TSTMP_CTRL__SRCSEL: "IOPLL"
+      PSU__CRF_APB__DBG_TSTMP_CTRL__FREQMHZ: "250"
+      PSU__CRL_APB__IOU_SWITCH_CTRL__SRCSEL: "RPLL"
+      PSU__CRL_APB__IOU_SWITCH_CTRL__FREQMHZ: "267"
+      PSU__CRL_APB__LPD_SWITCH_CTRL__SRCSEL: "RPLL"
+      PSU__CRL_APB__LPD_SWITCH_CTRL__FREQMHZ: "533.333"
+      PSU__CRL_APB__LPD_LSBUS_CTRL__SRCSEL: "IOPLL"
+      PSU__CRL_APB__LPD_LSBUS_CTRL__FREQMHZ: "100"
+      PSU__CRL_APB__TIMESTAMP_REF_CTRL__SRCSEL: "PSS_REF_CLK"
+      PSU__CRL_APB__TIMESTAMP_REF_CTRL__FREQMHZ: "100"
+      PSU__CRL_APB__PCAP_CTRL__SRCSEL: "IOPLL"
+      PSU__CRL_APB__PCAP_CTRL__FREQMHZ: "200"
+      PSU__CRL_APB__AMS_REF_CTRL__SRCSEL: "IOPLL"
+      PSU__CRL_APB__AMS_REF_CTRL__FREQMHZ: "50"
+      PSU__CRF_APB__DPDMA_REF_CTRL__SRCSEL: "DPLL"
+      PSU__CRF_APB__DPDMA_REF_CTRL__FREQMHZ: "600"
+      PSU__CRF_APB__TOPSW_MAIN_CTRL__SRCSEL: "DPLL"
+      PSU__CRF_APB__TOPSW_MAIN_CTRL__FREQMHZ: "533.333"
+      PSU__CRF_APB__TOPSW_LSBUS_CTRL__SRCSEL: "IOPLL"
+      PSU__CRF_APB__TOPSW_LSBUS_CTRL__FREQMHZ: "100"
+# built and timed, never run on a board
+placeholders:
+  - ddr_staging
+  - host_link

@@ -1,0 +1,65 @@
+# @package platform
+
+# Digilent Basys 3 (Artix-7 XC7A35T) as data: a demonstration board with no
+# PCIe endpoint and no memory controller. The host reaches it over the
+# programming cable, and its shared memory is block RAM, so it runs a small
+# design correctly and never faster than a host.
+# Sources: the Basys 3 reference manual and Digilent's master XDC (rev B)
+# for the pins, the Artix-7 data sheet (DS180) for the part totals.
+_target_: dau_build.platforms.PlatformDefinition
+name: basys3
+part: xc7a35tcpg236-1
+platform_id: BSY3
+programmer:
+  _target_: dau_build.programmers.OpenFpgaLoaderProgrammer
+# the block RAM controller presents 64 bits
+width_tiers: [64]
+constraints_xdc: |
+  set_property -dict {PACKAGE_PIN W5 IOSTANDARD LVCMOS33} [get_ports board_clk]
+  create_clock -name board_clk -period 10.000 [get_ports board_clk]
+
+  set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
+  set_property CONFIG_VOLTAGE 3.3 [current_design]
+  set_property CFGBVS VCCO [current_design]
+# Placeable datapath capacity. A placed build of a four-lane scan design
+# (Vivado 2025.2, 2026-12-29, timing met at 100 MHz) put 5,770 LUT /
+# 8,844 FF / 21 block RAM tiles in the shell: the two JTAG masters, the
+# interconnect and the 16 BRAM36 of the shared memory below. Budget = the
+# part totals (20,800 / 41,600 / 50 / 90) minus a rounded 6K LUT / 9K FF /
+# 22 BRAM36 reservation.
+budget:
+  _target_: dau_build.platforms.ResourceBudget
+  lut: 14800
+  ff: 32600
+  bram36: 28
+  dsp: 90
+  lutram: 9600
+  dsp_multiplier_bits: [25, 18]
+ddr_staging:
+  _target_: dau_build.platforms.DdrStaging
+  tier: mem
+  input_addresses: [0x0000, 0x4000]
+  input_bytes: 0x4000
+  output_address: 0x8000
+  output_bytes: 0x8000
+  address_align: 0x1000
+storage_tiers:
+  - _target_: dau_build.platforms.StorageTier
+    name: bram
+    technology: bram
+    capacity_bytes: 129024   # 28 BRAM36 x 4608 B, the budgeted envelope
+    access: owned
+  - _target_: dau_build.platforms.StorageTier
+    name: mem
+    technology: bram
+    capacity_bytes: 65536    # 16 BRAM36 at 64 bits wide
+    access: shared
+host_link:
+  _target_: dau_build.platforms.HostLink
+  interface: jtag-axi
+  jtag_axi:
+    _target_: dau_build.platforms.JtagAxiMasters
+    clock_hz: 100000000
+# built and timed, never run on a board
+placeholders:
+  - host_link
