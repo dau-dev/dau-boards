@@ -189,53 +189,107 @@
 yaml file under <code class="docutils literal notranslate"><span class="pre">dau_boards/config/platform/platforms/&lt;vendor&gt;/</span></code> and
 resolves to a <code class="docutils literal notranslate"><span class="pre">dau_build.platforms.PlatformDefinition</span></code>.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">dpv</span></code> names are DAU’s platform names. Each one is a commercial card
-today, named in its row.</p>
+today, named in its row, and every value in its option is measured on that
+card. The other boards are described from vendor documents so the tools can
+be tried on a common board. Each names what is not measured on it in
+<code class="docutils literal notranslate"><span class="pre">placeholders</span></code>, and dau-build refuses a board with placeholders for a build
+that runs the vendor tools until its owner clears them. None of them has
+run on hardware: each has one design built to a bitstream with timing met,
+and dau-driver has no transport for the JTAG or processor bridge.</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Option</p></th>
 <th class="head"><p>Card</p></th>
 <th class="head"><p>Part</p></th>
-<th class="head"><p>PCIe lanes</p></th>
+<th class="head"><p>Host link</p></th>
 <th class="head"><p>Width tiers</p></th>
+<th class="head"><p>Not measured</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/dau/dpv1</span></code></p></td>
 <td><p>RHS Research NiteFury II (M.2)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">xc7a200tfbg484-2</span></code></p></td>
-<td><p>4</p></td>
+<td><p>PCIe x4, XDMA</p></td>
 <td><p>64, 128</p></td>
+<td><p>nothing</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/dau/dpv2</span></code></p></td>
 <td><p>ALINX AX7325B</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">xc7k325tffg900-2</span></code></p></td>
-<td><p>8</p></td>
+<td><p>PCIe x8, XDMA</p></td>
 <td><p>64, 128, 256, 512</p></td>
+<td><p>nothing</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/dau/dpv2-sodimm</span></code></p></td>
 <td><p>ALINX AX7325B</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">xc7k325tffg900-2</span></code></p></td>
-<td><p>8</p></td>
+<td><p>PCIe x8, XDMA</p></td>
 <td><p>64, 128, 256, 512</p></td>
+<td><p>nothing</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/dau/dpv3</span></code></p></td>
 <td><p>Silicom fb4CGg3</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">xcvu9p-flgb2104-2-i</span></code></p></td>
-<td><p>16</p></td>
+<td><p>PCIe x16, XDMA</p></td>
 <td><p>64, 128, 256, 512</p></td>
+<td><p>nothing</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/xilinx/ac701</span></code></p></td>
+<td><p>AMD AC701 evaluation kit</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xc7a200tfbg676-2</span></code></p></td>
+<td><p>PCIe x4, XDMA</p></td>
+<td><p>64, 128</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">width_tiers</span></code>, <code class="docutils literal notranslate"><span class="pre">host_link</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/digilent/basys3</span></code></p></td>
+<td><p>Digilent Basys 3</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xc7a35tcpg236-1</span></code></p></td>
+<td><p>JTAG to AXI, 100 MHz</p></td>
+<td><p>64</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">host_link</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/digilent/nexys-a7-100t</span></code></p></td>
+<td><p>Digilent Nexys A7-100T</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xc7a100tcsg324-1</span></code></p></td>
+<td><p>JTAG to AXI, 100 MHz</p></td>
+<td><p>64</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">host_link</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/digilent/arty-z7-20</span></code></p></td>
+<td><p>Digilent Arty Z7-20</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xc7z020clg400-1</span></code></p></td>
+<td><p>Processor, 100 MHz</p></td>
+<td><p>64</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ddr_staging</span></code>, <code class="docutils literal notranslate"><span class="pre">host_link</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/realdigital/aup-zu3-8gb</span></code></p></td>
+<td><p>Real Digital AUP-ZU3, 8 GB</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xczu3eg-sfvc784-2-e</span></code></p></td>
+<td><p>Processor, 100 MHz</p></td>
+<td><p>64, 128</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ddr_staging</span></code>, <code class="docutils literal notranslate"><span class="pre">host_link</span></code></p></td>
 </tr>
 </tbody>
 </table>
-<p>Every board reaches its host through the XDMA PCIe endpoint
-(<code class="docutils literal notranslate"><span class="pre">host_link.interface:</span> <span class="pre">pcie-xdma</span></code>) and advertises its <code class="docutils literal notranslate"><span class="pre">platform_id</span></code>
-(<code class="docutils literal notranslate"><span class="pre">DPV1</span></code>, <code class="docutils literal notranslate"><span class="pre">DPV2</span></code>, <code class="docutils literal notranslate"><span class="pre">DPV3</span></code>) in the <code class="docutils literal notranslate"><span class="pre">PLATFORM_ID</span></code> register.</p>
+<p>A PCIe board reaches its host through the XDMA endpoint (<code class="docutils literal notranslate"><span class="pre">host_link</span></code>
+carries <code class="docutils literal notranslate"><span class="pre">pcie_lanes</span></code> and an <code class="docutils literal notranslate"><span class="pre">xdma_personality</span></code>). A board with no PCIe
+endpoint carries <code class="docutils literal notranslate"><span class="pre">host_link.jtag_axi</span></code> instead: two JTAG to AXI masters on
+the board’s oscillator, reached over the programming cable at kilobytes a
+second. Such a board is for running a design correctly, never faster than a host.
+A Zynq board carries <code class="docutils literal notranslate"><span class="pre">host_link.processor</span></code>: the processor system is the
+bridge, its Arm cores are the host, and the design reads and writes the
+processor’s DDR through a slave port, so the host stages data in its own
+memory. Its option states estimates of the link’s cost terms itself,
+because it is its own host. Every board advertises its <code class="docutils literal notranslate"><span class="pre">platform_id</span></code> in the
+<code class="docutils literal notranslate"><span class="pre">PLATFORM_ID</span></code> register.</p>
 <section id="memory">
 <h2>Memory<a class="headerlink" href="#memory" title="Link to this heading">¶</a></h2>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Option</p></th>
-<th class="head"><p>Block RAM tier</p></th>
-<th class="head"><p>DDR tiers</p></th>
+<th class="head"><p>Owned block RAM</p></th>
+<th class="head"><p>Shared tiers</p></th>
 </tr>
 </thead>
 <tbody>
@@ -245,25 +299,52 @@ today, named in its row.</p>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/dau/dpv2</span></code></p></td>
 <td><p>1,912,320 bytes</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ddr-onboard</span></code>, 2 GiB; <code class="docutils literal notranslate"><span class="pre">ddr-sodimm</span></code>, 8 GiB</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ddr-onboard</span></code>, 2 GiB (active); <code class="docutils literal notranslate"><span class="pre">ddr-sodimm</span></code>, 8 GiB</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/dau/dpv2-sodimm</span></code></p></td>
 <td><p>1,912,320 bytes</p></td>
-<td><p>the same two, with <code class="docutils literal notranslate"><span class="pre">ddr-sodimm</span></code> as the active tier</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ddr-onboard</span></code>, 2 GiB; <code class="docutils literal notranslate"><span class="pre">ddr-sodimm</span></code>, 8 GiB (active)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/dau/dpv3</span></code></p></td>
 <td><p>9,400,320 bytes</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">ddr4-a</span></code>, 4 GiB</p></td>
 </tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/xilinx/ac701</span></code></p></td>
+<td><p>1,543,680 bytes</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ddr</span></code>, 1 GiB</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/digilent/basys3</span></code></p></td>
+<td><p>129,024 bytes</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">mem</span></code>, 64 KiB</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/digilent/nexys-a7-100t</span></code></p></td>
+<td><p>299,520 bytes</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">mem</span></code>, 256 KiB (active); <code class="docutils literal notranslate"><span class="pre">ddr2</span></code>, 128 MiB</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/digilent/arty-z7-20</span></code></p></td>
+<td><p>645,120 bytes</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ps-ddr</span></code>, 512 MiB</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/realdigital/aup-zu3-8gb</span></code></p></td>
+<td><p>995,328 bytes</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ps-ddr</span></code>, 2 GiB</p></td>
+</tr>
 </tbody>
 </table>
 <p><code class="docutils literal notranslate"><span class="pre">dpv2-sodimm</span></code> extends <code class="docutils literal notranslate"><span class="pre">dpv2</span></code> through its defaults list and changes two
 fields: <code class="docutils literal notranslate"><span class="pre">name</span></code> and <code class="docutils literal notranslate"><span class="pre">active_memory_tier</span></code>.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">mem</span></code> tiers are block RAM: a board with no memory controller a shell
+can build shares that much between the host and a design. The Nexys A7’s
+<code class="docutils literal notranslate"><span class="pre">ddr2</span></code> tier is declared without a controller, so no shell uses it yet. The
+<code class="docutils literal notranslate"><span class="pre">ps-ddr</span></code> tiers are the processor’s DDR as the design sees it through a
+slave port: all 512 MiB on the Arty Z7, and the low 2 GiB window of the
+AUP-ZU3’s 8 GB, whose other 6 GB stay the host’s.</p>
 </section>
 <section id="placeable-budget">
 <h2>Placeable budget<a class="headerlink" href="#placeable-budget" title="Link to this heading">¶</a></h2>
 <p>What a design’s datapath may place: the part’s available resources minus
-the shell (the PCIe endpoint, the memory controller and the interconnect).</p>
+the shell (the host bridge, the memory controller or shared block RAM, and
+the interconnect).</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Option</p></th>
@@ -288,8 +369,37 @@ the shell (the PCIe endpoint, the memory controller and the interconnect).</p>
 <td><p>6,840</p></td>
 <td><p>2,040</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/xilinx/ac701</span></code></p></td>
+<td><p>102,600</p></td>
+<td><p>740</p></td>
+<td><p>335</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/digilent/basys3</span></code></p></td>
+<td><p>14,800</p></td>
+<td><p>90</p></td>
+<td><p>28</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/digilent/nexys-a7-100t</span></code></p></td>
+<td><p>57,400</p></td>
+<td><p>240</p></td>
+<td><p>65</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/digilent/arty-z7-20</span></code></p></td>
+<td><p>51,200</p></td>
+<td><p>220</p></td>
+<td><p>140</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/realdigital/aup-zu3-8gb</span></code></p></td>
+<td><p>67,560</p></td>
+<td><p>360</p></td>
+<td><p>216</p></td>
+</tr>
 </tbody>
 </table>
+<p>Each figure comes from a placed build of one design that met timing: at
+100 MHz on the Basys 3, Nexys A7, Arty Z7 and AUP-ZU3, and at 125 MHz on
+the AC701. On the two Zynq boards the processor system is hard logic, so
+their shells take about 2,000 LUTs and no block RAM.</p>
 </section>
 <section id="what-an-option-does-not-state">
 <h2>What an option does not state<a class="headerlink" href="#what-an-option-does-not-state" title="Link to this heading">¶</a></h2>

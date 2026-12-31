@@ -180,6 +180,9 @@
     <a href="#dau_boards.tests.test_platforms.BOARDS">BOARDS</a>
   </li>
   <li class="fd-toc-item" data-depth="2">
+    <a href="#dau_boards.tests.test_platforms.UNMEASURED">UNMEASURED</a>
+  </li>
+  <li class="fd-toc-item" data-depth="2">
     <a href="#dau_boards.tests.test_platforms.REFERENCE">REFERENCE</a>
   </li>
   <li class="fd-toc-item" data-depth="2">
@@ -195,7 +198,10 @@
     <a href="#dau_boards.tests.test_platforms.test_a_board_states_no_host_facts">test_a_board_states_no_host_facts()</a>
   </li>
   <li class="fd-toc-item" data-depth="2">
-    <a href="#dau_boards.tests.test_platforms.test_a_board_is_measured">test_a_board_is_measured()</a>
+    <a href="#dau_boards.tests.test_platforms.test_a_board_names_what_is_not_measured">test_a_board_names_what_is_not_measured()</a>
+  </li>
+  <li class="fd-toc-item" data-depth="2">
+    <a href="#dau_boards.tests.test_platforms.test_a_board_carries_one_host_bridge">test_a_board_carries_one_host_bridge()</a>
   </li>
   <li class="fd-toc-item" data-depth="2">
     <a href="#dau_boards.tests.test_platforms.test_the_sodimm_option_changes_only_the_memory_tier">test_the_sodimm_option_changes_only_the_memory_tier()</a>
@@ -238,7 +244,10 @@ this package’s entry point with no config directory passed.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#dau_boards.tests.test_platforms.BOARDS" title="dau_boards.tests.test_platforms.BOARDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BOARDS</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#dau_boards.tests.test_platforms.REFERENCE" title="dau_boards.tests.test_platforms.REFERENCE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REFERENCE</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#dau_boards.tests.test_platforms.UNMEASURED" title="dau_boards.tests.test_platforms.UNMEASURED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNMEASURED</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dau_boards.tests.test_platforms.REFERENCE" title="dau_boards.tests.test_platforms.REFERENCE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REFERENCE</span></code></a></p></td>
 <td><p></p></td>
 </tr>
 </tbody>
@@ -260,13 +269,16 @@ this package’s entry point with no config directory passed.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#dau_boards.tests.test_platforms.test_a_board_states_no_host_facts" title="dau_boards.tests.test_platforms.test_a_board_states_no_host_facts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">test_a_board_states_no_host_facts</span></code></a>(option) → None</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#dau_boards.tests.test_platforms.test_a_board_is_measured" title="dau_boards.tests.test_platforms.test_a_board_is_measured"><code class="xref py py-obj docutils literal notranslate"><span class="pre">test_a_board_is_measured</span></code></a>(option) → None</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dau_boards.tests.test_platforms.test_a_board_names_what_is_not_measured" title="dau_boards.tests.test_platforms.test_a_board_names_what_is_not_measured"><code class="xref py py-obj docutils literal notranslate"><span class="pre">test_a_board_names_what_is_not_measured</span></code></a>(option) → None</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#dau_boards.tests.test_platforms.test_the_sodimm_option_changes_only_the_memory_tier" title="dau_boards.tests.test_platforms.test_the_sodimm_option_changes_only_the_memory_tier"><code class="xref py py-obj docutils literal notranslate"><span class="pre">test_the_sodimm_option_changes_only_the_memory_tier</span></code></a>() → None</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#dau_boards.tests.test_platforms.test_a_board_carries_one_host_bridge" title="dau_boards.tests.test_platforms.test_a_board_carries_one_host_bridge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">test_a_board_carries_one_host_bridge</span></code></a>(option) → None</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#dau_boards.tests.test_platforms.test_the_reference_page_lists_a_board" title="dau_boards.tests.test_platforms.test_the_reference_page_lists_a_board"><code class="xref py py-obj docutils literal notranslate"><span class="pre">test_the_reference_page_lists_a_board</span></code></a>(option) → None</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#dau_boards.tests.test_platforms.test_the_sodimm_option_changes_only_the_memory_tier" title="dau_boards.tests.test_platforms.test_the_sodimm_option_changes_only_the_memory_tier"><code class="xref py py-obj docutils literal notranslate"><span class="pre">test_the_sodimm_option_changes_only_the_memory_tier</span></code></a>() → None</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#dau_boards.tests.test_platforms.test_the_reference_page_lists_a_board" title="dau_boards.tests.test_platforms.test_the_reference_page_lists_a_board"><code class="xref py py-obj docutils literal notranslate"><span class="pre">test_the_reference_page_lists_a_board</span></code></a>(option) → None</p></td>
 <td><p></p></td>
 </tr>
 </tbody>
@@ -277,6 +289,11 @@ this package’s entry point with no config directory passed.</p>
 <dl class="py data">
 <dt class="sig sig-object py" id="dau_boards.tests.test_platforms.BOARDS">
 <span class="sig-prename descclassname"><span class="pre">dau_boards.tests.test_platforms.</span></span><span class="sig-name descname"><span class="pre">BOARDS</span></span><a class="headerlink" href="#dau_boards.tests.test_platforms.BOARDS" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="dau_boards.tests.test_platforms.UNMEASURED">
+<span class="sig-prename descclassname"><span class="pre">dau_boards.tests.test_platforms.</span></span><span class="sig-name descname"><span class="pre">UNMEASURED</span></span><a class="headerlink" href="#dau_boards.tests.test_platforms.UNMEASURED" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py data">
@@ -305,8 +322,13 @@ this package’s entry point with no config directory passed.</p>
 <dd></dd></dl>
 
 <dl class="py function">
-<dt class="sig sig-object py" id="dau_boards.tests.test_platforms.test_a_board_is_measured">
-<span class="sig-prename descclassname"><span class="pre">dau_boards.tests.test_platforms.</span></span><span class="sig-name descname"><span class="pre">test_a_board_is_measured</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">option</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#dau_boards.tests.test_platforms.test_a_board_is_measured" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="dau_boards.tests.test_platforms.test_a_board_names_what_is_not_measured">
+<span class="sig-prename descclassname"><span class="pre">dau_boards.tests.test_platforms.</span></span><span class="sig-name descname"><span class="pre">test_a_board_names_what_is_not_measured</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">option</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#dau_boards.tests.test_platforms.test_a_board_names_what_is_not_measured" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="dau_boards.tests.test_platforms.test_a_board_carries_one_host_bridge">
+<span class="sig-prename descclassname"><span class="pre">dau_boards.tests.test_platforms.</span></span><span class="sig-name descname"><span class="pre">test_a_board_carries_one_host_bridge</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">option</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#dau_boards.tests.test_platforms.test_a_board_carries_one_host_bridge" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py function">
@@ -368,6 +390,9 @@ this package’s entry point with no config directory passed.</p>
     <a href="#dau_boards.tests.test_platforms.BOARDS">BOARDS</a>
   </li>
   <li class="fd-toc-item" data-depth="2">
+    <a href="#dau_boards.tests.test_platforms.UNMEASURED">UNMEASURED</a>
+  </li>
+  <li class="fd-toc-item" data-depth="2">
     <a href="#dau_boards.tests.test_platforms.REFERENCE">REFERENCE</a>
   </li>
   <li class="fd-toc-item" data-depth="2">
@@ -383,7 +408,10 @@ this package’s entry point with no config directory passed.</p>
     <a href="#dau_boards.tests.test_platforms.test_a_board_states_no_host_facts">test_a_board_states_no_host_facts()</a>
   </li>
   <li class="fd-toc-item" data-depth="2">
-    <a href="#dau_boards.tests.test_platforms.test_a_board_is_measured">test_a_board_is_measured()</a>
+    <a href="#dau_boards.tests.test_platforms.test_a_board_names_what_is_not_measured">test_a_board_names_what_is_not_measured()</a>
+  </li>
+  <li class="fd-toc-item" data-depth="2">
+    <a href="#dau_boards.tests.test_platforms.test_a_board_carries_one_host_bridge">test_a_board_carries_one_host_bridge()</a>
   </li>
   <li class="fd-toc-item" data-depth="2">
     <a href="#dau_boards.tests.test_platforms.test_the_sodimm_option_changes_only_the_memory_tier">test_the_sodimm_option_changes_only_the_memory_tier()</a>

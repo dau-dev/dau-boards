@@ -194,7 +194,7 @@
 <section id="overview">
 <h2>Overview<a class="headerlink" href="#overview" title="Link to this heading">¶</a></h2>
 <p>dau-boards is the board registry for the DAU software. Each board is one
-yaml file: its part, pins, memory tiers, PCIe personality and placeable
+yaml file: its part, pins, memory tiers, host bridge and placeable
 resource budget, written as Hydra config that instantiates
 <a class="reference external" href="https://github.com/dau-dev/dau-build">dau-build</a>’s platform models.
 Installing the package puts every board on the Hydra search path, so
@@ -229,8 +229,41 @@ names a board.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">xcvu9p-flgb2104-2-i</span></code></p></td>
 <td><p>PCIe x16, XDMA</p></td>
 </tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/xilinx/ac701</span></code></p></td>
+<td><p>AMD AC701 evaluation kit</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xc7a200tfbg676-2</span></code></p></td>
+<td><p>PCIe x4, XDMA</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/digilent/basys3</span></code></p></td>
+<td><p>Digilent Basys 3</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xc7a35tcpg236-1</span></code></p></td>
+<td><p>JTAG to AXI</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/digilent/nexys-a7-100t</span></code></p></td>
+<td><p>Digilent Nexys A7-100T</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xc7a100tcsg324-1</span></code></p></td>
+<td><p>JTAG to AXI</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/digilent/arty-z7-20</span></code></p></td>
+<td><p>Digilent Arty Z7-20</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xc7z020clg400-1</span></code></p></td>
+<td><p>its own processor</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">platforms/realdigital/aup-zu3-8gb</span></code></p></td>
+<td><p>Real Digital AUP-ZU3, 8 GB</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xczu3eg-sfvc784-2-e</span></code></p></td>
+<td><p>its own processor</p></td>
+</tr>
 </tbody>
 </table>
+<p>The <code class="docutils literal notranslate"><span class="pre">dau</span></code> boards are measured on hardware. The others are described from
+vendor documents for trying the tools on a common board: each names what is
+not measured on it. The two on JTAG are for running a small design correctly,
+never faster than a host. On the two Zynq boards the host is the board’s own Arm
+cores, which share their DDR with the design. None of these five has run
+on hardware: dau-build has built one design to a bitstream with timing met
+on each, and <a class="reference external" href="https://github.com/dau-dev/dau-driver">dau-driver</a> has no
+transport for the JTAG or processor bridge.</p>
 <p>A board resolves to a <code class="docutils literal notranslate"><span class="pre">dau_build.platforms.PlatformDefinition</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">dau_build.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_platform</span>
 

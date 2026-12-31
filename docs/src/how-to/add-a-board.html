@@ -228,6 +228,47 @@ first line is the package directive, and the target is the platform model:</p>
 <p>Five fields are required: <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">part</span></code>, <code class="docutils literal notranslate"><span class="pre">platform_id</span></code>, <code class="docutils literal notranslate"><span class="pre">budget</span></code> and
 <code class="docutils literal notranslate"><span class="pre">host_link</span></code>. Every other field has a default, and each default is a choice
 to check against your board.</p>
+<p>A board with no PCIe endpoint states the other bridge instead: two JTAG to
+AXI masters on the board’s oscillator, which a host reaches over the
+programming cable.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">host_link</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">_target_</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dau_build.platforms.HostLink</span>
+<span class="w">  </span><span class="nt">interface</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">jtag-axi</span>
+<span class="w">  </span><span class="nt">jtag_axi</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">_target_</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dau_build.platforms.JtagAxiMasters</span>
+<span class="w">    </span><span class="nt">clock_hz</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;oscillator frequency&gt;</span>
+</pre></div>
+</div>
+<p>Its <code class="docutils literal notranslate"><span class="pre">constraints_xdc</span></code> places the oscillator pin on the <code class="docutils literal notranslate"><span class="pre">board_clk</span></code> port and
+declares the clock with <code class="docutils literal notranslate"><span class="pre">create_clock</span></code>. <code class="docutils literal notranslate"><span class="pre">platforms/digilent/basys3</span></code> is the
+worked example.</p>
+<p>A board with a processor system (a Zynq) can make that processor the
+bridge and the host. Its Arm cores reach the shell’s registers through a
+master port of the processor, and the design reaches the processor’s DDR
+through a slave port, so the host stages data in its own memory:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">host_link</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">_target_</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dau_build.platforms.HostLink</span>
+<span class="w">  </span><span class="nt">interface</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">processor</span>
+<span class="w">  </span><span class="nt">processor</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">_target_</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dau_build.platforms.ProcessorSystem</span>
+<span class="w">    </span><span class="nt">vlnv</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;the processor IP's VLNV&gt;</span>
+<span class="w">    </span><span class="nt">clock_hz</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;the fabric clock the params set&gt;</span>
+<span class="w">    </span><span class="nt">clock_pin</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;the IP's fabric clock pin&gt;</span>
+<span class="w">    </span><span class="nt">reset_pin</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;the IP's fabric reset pin&gt;</span>
+<span class="w">    </span><span class="nt">register_master</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;the master port for the registers&gt;</span>
+<span class="w">    </span><span class="nt">register_clock_pin</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;that port's clock pin&gt;</span>
+<span class="w">    </span><span class="nt">register_base</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;that port's window in the processor's address map&gt;</span>
+<span class="w">    </span><span class="nt">external_interfaces</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">&lt;interfaces the IP wants as ports&gt;</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">params</span><span class="p">:</span>
+<span class="w">      </span><span class="l l-Scalar l-Scalar-Plain">&lt;the IP's CONFIG properties, from the vendor's board preset&gt;</span>
+</pre></div>
+</div>
+<p>Copy <code class="docutils literal notranslate"><span class="pre">params</span></code> from the board vendor’s preset (the <code class="docutils literal notranslate"><span class="pre">preset.xml</span></code> of its
+Vivado board files) in full and in order, and change only the ports the
+shell uses. The port, pin and segment names differ between the vendor’s
+processor IPs, so take them from the IP. <code class="docutils literal notranslate"><span class="pre">platforms/digilent/arty-z7-20</span></code>
+and <code class="docutils literal notranslate"><span class="pre">platforms/realdigital/aup-zu3-8gb</span></code> are the worked examples, one for
+each of the two IPs.</p>
 <p>Confirm that it resolves:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-c<span class="w"> </span><span class="s1">'from dau_build.config import resolve_platform; print(resolve_platform("platforms/&lt;vendor&gt;/&lt;board&gt;"))'</span>
 </pre></div>
@@ -277,7 +318,41 @@ project for each shared tier, and select one with <code class="docutils literal 
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">mig_prj_xml</span></code> is the text of the memory controller project the vendor tool
 saved for the board. A DDR build fails when the active tier has no
-controller project and capacity; it never uses another board’s geometry.</p>
+controller project and capacity; it never uses another board’s geometry.
+The project must set <code class="docutils literal notranslate"><span class="pre">XADC_En</span></code> to <code class="docutils literal notranslate"><span class="pre">Disabled</span></code> and leave <code class="docutils literal notranslate"><span class="pre">init_calib_complete</span></code>
+unconnected: the shell instantiates the XADC that feeds the controller’s
+temperature input, and brings the calibration signal out on the <code class="docutils literal notranslate"><span class="pre">LED_A4</span></code>
+port, which the tier’s <code class="docutils literal notranslate"><span class="pre">constraints_xdc</span></code> places.</p>
+<p>A board with no memory controller declares its shared memory in block RAM,
+and the shell maps that capacity behind an AXI BRAM controller:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">storage_tiers</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">_target_</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dau_build.platforms.StorageTier</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mem</span>
+<span class="w">    </span><span class="nt">technology</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bram</span>
+<span class="w">    </span><span class="nt">capacity_bytes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;a power of two&gt;</span>
+<span class="w">    </span><span class="nt">access</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shared</span>
+</pre></div>
+</div>
+<p>Subtract those block RAMs from <code class="docutils literal notranslate"><span class="pre">budget.bram36</span></code>.</p>
+<p>A board whose host link is its processor shares the processor’s DDR, and
+the tier names the slave port the design reaches it through and the DDR
+segment behind that port. <code class="docutils literal notranslate"><span class="pre">capacity_bytes</span></code> is that segment’s size, which
+can be less than the board’s DDR:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">storage_tiers</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">_target_</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dau_build.platforms.StorageTier</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ps-ddr</span>
+<span class="w">    </span><span class="nt">technology</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ddr</span>
+<span class="w">    </span><span class="nt">capacity_bytes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;the segment's size&gt;</span>
+<span class="w">    </span><span class="nt">access</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shared</span>
+<span class="w">    </span><span class="nt">processor_port</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">_target_</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dau_build.platforms.ProcessorPort</span>
+<span class="w">      </span><span class="nt">interface</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;the processor's slave port&gt;</span>
+<span class="w">      </span><span class="nt">clock_pin</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;that port's clock pin&gt;</span>
+<span class="w">      </span><span class="nt">segment</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;the DDR segment behind it&gt;</span>
+</pre></div>
+</div>
+<p>Its <code class="docutils literal notranslate"><span class="pre">ddr_staging</span></code> is a range the board’s operating system keeps out of its
+own allocator.</p>
 <p>Add <code class="docutils literal notranslate"><span class="pre">ddr_staging</span></code> with the addresses a host stages job data at. Give it two
 or more <code class="docutils literal notranslate"><span class="pre">input_addresses</span></code> so that a job can stage the next batch while one
 runs.</p>
@@ -293,8 +368,9 @@ measured:</p>
 </div>
 <p>dau-build refuses a board with placeholders for a build that runs the
 vendor tools, so a placeholder cannot reach a bitstream. Remove each name
-as its value is measured. The boards in this package have none, and
-<code class="docutils literal notranslate"><span class="pre">test_a_board_is_measured</span></code> checks that.</p>
+as its value is measured. The <code class="docutils literal notranslate"><span class="pre">dau</span></code> boards have none. The boards described
+from vendor documents keep the names of what nobody has measured on them,
+and <code class="docutils literal notranslate"><span class="pre">test_a_board_names_what_is_not_measured</span></code> pins both lists.</p>
 </section>
 <section id="leave-the-host-out">
 <h2>6. Leave the host out<a class="headerlink" href="#leave-the-host-out" title="Link to this heading">¶</a></h2>
@@ -305,6 +381,9 @@ its own that extends the board, kept with that host’s configuration and
 passed with <code class="docutils literal notranslate"><span class="pre">--config-dir</span></code>. A board file with one host’s bus addresses is
 wrong for every other host, and <code class="docutils literal notranslate"><span class="pre">test_a_board_states_no_host_facts</span></code> fails
 on one.</p>
+<p>A board whose host link is its processor is its own host. Its option
+states the link’s cost terms (<code class="docutils literal notranslate"><span class="pre">dma_knee_bytes</span></code>, <code class="docutils literal notranslate"><span class="pre">job_tail_seconds</span></code>,
+<code class="docutils literal notranslate"><span class="pre">h2c_bytes_per_s</span></code>) itself, because no other host can stand in.</p>
 </section>
 <section id="add-it-to-the-tests-and-the-reference">
 <h2>7. Add it to the tests and the reference<a class="headerlink" href="#add-it-to-the-tests-and-the-reference" title="Link to this heading">¶</a></h2>
