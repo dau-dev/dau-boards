@@ -31,9 +31,12 @@ names a board.
 
 The `dau` boards are measured on hardware. The others are described from
 vendor documents for trying the tools on a common board: each names what is
-not measured on it. The two on JTAG run a small design correctly and never
-faster than a host. On the two Zynq boards the host is the board's own Arm
-cores, which share their DDR with the design.
+not measured on it. The two on JTAG are for running a small design correctly,
+never faster than a host. On the two Zynq boards the host is the board's own Arm
+cores, which share their DDR with the design. None of these five has run
+on hardware: dau-build has built one design to a bitstream with timing met
+on each, and [dau-driver](https://github.com/dau-dev/dau-driver) has no
+transport for the JTAG or processor bridge.
 
 A board resolves to a `dau_build.platforms.PlatformDefinition`:
 

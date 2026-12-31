@@ -9,7 +9,9 @@ today, named in its row, and every value in its option is measured on that
 card. The other boards are described from vendor documents so the tools can
 be tried on a common board. Each names what is not measured on it in
 `placeholders`, and dau-build refuses a board with placeholders for a build
-that runs the vendor tools until its owner clears them.
+that runs the vendor tools until its owner clears them. None of them has
+run on hardware: each has one design built to a bitstream with timing met,
+and dau-driver has no transport for the JTAG or processor bridge.
 
 | Option                              | Card                           | Part                  | Host link            | Width tiers       | Not measured               |
 | ----------------------------------- | ------------------------------ | --------------------- | -------------------- | ----------------- | -------------------------- |
@@ -27,7 +29,7 @@ A PCIe board reaches its host through the XDMA endpoint (`host_link`
 carries `pcie_lanes` and an `xdma_personality`). A board with no PCIe
 endpoint carries `host_link.jtag_axi` instead: two JTAG to AXI masters on
 the board's oscillator, reached over the programming cable at kilobytes a
-second. Such a board runs a design correctly and never faster than a host.
+second. Such a board is for running a design correctly, never faster than a host.
 A Zynq board carries `host_link.processor`: the processor system is the
 bridge, its Arm cores are the host, and the design reads and writes the
 processor's DDR through a slave port, so the host stages data in its own
